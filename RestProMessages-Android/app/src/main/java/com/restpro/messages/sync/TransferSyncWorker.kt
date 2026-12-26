@@ -164,7 +164,7 @@ class TransferSyncWorker(context: Context, params: WorkerParameters) : Coroutine
         private fun TransferEntity.toIngestRequest(deviceId: String, attempt: Int) = TransferIngestRequest(
             transferId = transactionId,
             sourceApp = provider,
-            packageName = "SMS",
+            packageName = "com.restpro.messages",
             amount = amount.toDoubleOrNull(),
             currency = currency,
             senderName = senderName.ifBlank { null },

@@ -42,7 +42,7 @@ private fun MessagesScreen(vm: MessagesViewModel = viewModel()) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("RestPro Messages", style = MaterialTheme.typography.headlineMedium)
-        Text(if (state.pairing == null) "غير مقترن" else if (state.connected) "متصل بـ ${state.pairing.serverName}" else "غير متصل")
+        Text(if (state.pairing == null) "غير مقترن" else if (state.connected) "متصل بالكمبيوتر" else "غير متصل")
         if (state.pairing == null) {
             Text("اقتران الكمبيوتر", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(state.host, vm::updateHost, Modifier.fillMaxWidth(), label = { Text("IP + Port") }, placeholder = { Text("192.168.1.4:8765") })
@@ -60,7 +60,7 @@ private fun MessagesScreen(vm: MessagesViewModel = viewModel()) {
                 }
             }
         } else {
-            Text("الكمبيوتر: ${state.pairing.serverName}")
+            Text("الكمبيوتر: ${state.pairing?.serverName.orEmpty()}")
             Text(if (state.config.transfersEnabled) "استقبال التحويلات مفعّل من الكمبيوتر" else "استقبال التحويلات غير مفعّل من الكمبيوتر")
             Button(onClick = vm::syncNow, modifier = Modifier.fillMaxWidth()) { Text("مزامنة الآن") }
             OutlinedButton(onClick = vm::refreshConnection, modifier = Modifier.fillMaxWidth()) { Text("فحص الاتصال") }

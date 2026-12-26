@@ -26,41 +26,46 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
-private val RestProBlue = Color(0xFF263B70)
-private val RestProAccent = Color(0xFF3975C6)
-private val RestProGreen = Color(0xFF20A45A)
-private val PageBackground = Color(0xFFF3F5F9)
-private val TextDark = Color(0xFF202938)
-private val TextMuted = Color(0xFF687386)
-private val CardBackground = Color.White
+private val RestProNavy = Color(0xFF14243A)
+private val RestProBlue = Color(0xFF4779ED)
+private val RestProGreen = Color(0xFF21B88A)
+private val PageBackground = Color(0xFFF3F6FB)
+private val CardBackground = Color(0xFFFFFFFF)
+private val TextDark = Color(0xFF182235)
+private val TextMuted = Color(0xFF718096)
+private val BorderColor = Color(0xFFE7EDF5)
 
 class MainActivity : ComponentActivity() {
 
     private val smsPermissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) { }
+        ) {
+            // Refresh permission status after the dialog closes.
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = AndroidColor.rgb(38, 59, 112)
-        window.navigationBarColor = AndroidColor.rgb(243, 245, 249)
+        window.statusBarColor = AndroidColor.rgb(20, 36, 58)
+        window.navigationBarColor = AndroidColor.rgb(243, 246, 251)
 
         setContent {
-            RestProMessagesScreen(
-                hasSmsPermission = {
-                    ContextCompat.checkSelfPermission(
-                        this,
-                        Manifest.permission.RECEIVE_SMS
-                    ) == PackageManager.PERMISSION_GRANTED
-                },
-                requestSmsPermission = {
-                    smsPermissionLauncher.launch(
-                        Manifest.permission.RECEIVE_SMS
-                    )
-                }
-            )
+            MaterialTheme {
+                RestProMessagesScreen(
+                    hasSmsPermission = {
+                        ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.RECEIVE_SMS
+                        ) == PackageManager.PERMISSION_GRANTED
+                    },
+                    requestSmsPermission = {
+                        smsPermissionLauncher.launch(
+                            Manifest.permission.RECEIVE_SMS
+                        )
+                    }
+                )
+            }
         }
     }
 }
@@ -84,25 +89,25 @@ private fun RestProMessagesScreen(
                 .verticalScroll(rememberScrollState())
         ) {
 
-            // RestPro header
+            // RestPro identity header
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        RestProBlue,
+                        RestProNavy,
                         RoundedCornerShape(
-                            bottomStart = 28.dp,
-                            bottomEnd = 28.dp
+                            bottomStart = 26.dp,
+                            bottomEnd = 26.dp
                         )
                     )
-                    .padding(top = 30.dp, bottom = 34.dp),
+                    .padding(top = 28.dp, bottom = 34.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White.copy(alpha = 0.14f)),
+                        .size(66.dp)
+                        .clip(RoundedCornerShape(19.dp))
+                        .background(Color.White.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -118,26 +123,25 @@ private fun RestProMessagesScreen(
                 Text(
                     "RestPro Messages",
                     color = Color.White,
-                    fontSize = 25.sp,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
                 )
 
                 Spacer(Modifier.height(5.dp))
 
                 Text(
-                    "نظام استقبال التحويلات",
+                    "إدارة واستقبال التحويلات",
                     color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 15.sp
+                    fontSize = 14.sp
                 )
             }
 
-            // Main receipt-style card
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .offset(y = (-20).dp),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(23.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = CardBackground
                 ),
@@ -149,17 +153,18 @@ private fun RestProMessagesScreen(
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
                     Box(
                         modifier = Modifier
-                            .size(94.dp)
+                            .size(88.dp)
                             .clip(CircleShape)
-                            .background(RestProGreen.copy(alpha = 0.10f)),
+                            .background(
+                                RestProGreen.copy(alpha = 0.12f)
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(68.dp)
+                                .size(65.dp)
                                 .clip(CircleShape)
                                 .background(RestProGreen),
                             contentAlignment = Alignment.Center
@@ -167,26 +172,25 @@ private fun RestProMessagesScreen(
                             Text(
                                 "✓",
                                 color = Color.White,
-                                fontSize = 43.sp,
+                                fontSize = 40.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(15.dp))
 
                     Text(
-                        "جاهز لاستقبال التحويلات",
+                        "استقبال التحويلات",
                         color = TextDark,
                         fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
+                        fontWeight = FontWeight.Bold
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(7.dp))
 
                     Text(
-                        "ستظهر تفاصيل العملية هنا فور استقبالها والتعرف عليها",
+                        "ستظهر تفاصيل التحويل الوارد هنا فور التعرف عليه",
                         color = TextMuted,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
@@ -198,15 +202,19 @@ private fun RestProMessagesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(15.dp))
                             .background(PageBackground)
-                            .padding(15.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         DetailRow("المبلغ الوارد", "—")
+                        HorizontalDivider(color = BorderColor)
                         DetailRow("رقم العملية", "—")
-                        DetailRow("نوع التحويل", "بانتظار عملية")
+                        HorizontalDivider(color = BorderColor)
+                        DetailRow("نوع التحويل", "—")
+                        HorizontalDivider(color = BorderColor)
                         DetailRow("اسم المرسل", "—")
-                        DetailRow("الوقت", "—")
+                        HorizontalDivider(color = BorderColor)
+                        DetailRow("تاريخ ووقت العملية", "—")
                     }
 
                     Spacer(Modifier.height(20.dp))
@@ -221,9 +229,9 @@ private fun RestProMessagesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = RestProAccent
+                            containerColor = RestProBlue
                         )
                     ) {
                         Text(
@@ -231,7 +239,7 @@ private fun RestProMessagesScreen(
                                 "تحديث حالة الاستقبال"
                             else
                                 "تفعيل استقبال الرسائل",
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -242,7 +250,7 @@ private fun RestProMessagesScreen(
                         if (permissionGranted)
                             "صلاحية استقبال الرسائل مفعّلة"
                         else
-                            "استقبال التحويلات يحتاج إلى تفعيل الصلاحية",
+                            "يجب تفعيل صلاحية استقبال الرسائل",
                         color = if (permissionGranted)
                             RestProGreen else TextMuted,
                         fontSize = 12.sp,
@@ -251,25 +259,32 @@ private fun RestProMessagesScreen(
                 }
             }
 
-            // Connection status
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
+                    .padding(
+                        start = 18.dp,
+                        end = 18.dp,
+                        bottom = 24.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                HorizontalDivider(color = BorderColor)
+
+                Spacer(Modifier.height(14.dp))
+
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         Modifier
                             .size(9.dp)
                             .clip(CircleShape)
-                            .background(RestProAccent)
+                            .background(RestProBlue)
                     )
-                    Spacer(Modifier.width(7.dp))
+
+                    Spacer(Modifier.width(8.dp))
+
                     Text(
                         "في انتظار ربط الكمبيوتر بنظام RestPro",
                         color = TextMuted,
@@ -280,10 +295,10 @@ private fun RestProMessagesScreen(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    "RestPro • Messages",
-                    color = RestProBlue,
+                    "RestPro Messages",
+                    color = RestProNavy,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -298,19 +313,20 @@ private fun DetailRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 9.dp),
+            .padding(vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             label,
             color = TextMuted,
-            fontSize = 14.sp
+            fontSize = 13.sp
         )
+
         Text(
             value,
             color = TextDark,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
     }

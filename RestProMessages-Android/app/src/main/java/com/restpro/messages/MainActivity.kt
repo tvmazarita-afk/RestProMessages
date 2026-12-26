@@ -25,6 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
+import com.restpro.messages.data.local.TransferDatabase
+import com.restpro.messages.data.local.TransferEntity
 
 private val RestProNavy = Color(0xFF14243A)
 private val RestProBlue = Color(0xFF4779ED)
@@ -41,7 +45,7 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) {
-            // Refresh permission status after the dialog closes.
+            // Permission status is refreshed when the user checks again.
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +79,18 @@ private fun RestProMessagesScreen(
     hasSmsPermission: () -> Boolean,
     requestSmsPermission: () -> Unit
 ) {
+    val context = LocalContext.current
+
+    val database = remember {
+        TransferDatabase.getInstance(context)
+    }
+
+    val transfers by database.transferDao()
+        .observeAll()
+        .collectAsState(initial = emptyList())
+
+    val latestTransfer = transfers.firstOrNull()
+
     var permissionGranted by remember {
         mutableStateOf(hasSmsPermission())
     }
@@ -153,6 +169,7 @@ private fun RestProMessagesScreen(
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+
                     Box(
                         modifier = Modifier
                             .size(88.dp)
@@ -181,7 +198,10 @@ private fun RestProMessagesScreen(
                     Spacer(Modifier.height(15.dp))
 
                     Text(
-                        "استقبال التحويلات",
+                        if (latestTransfer != null)
+                            "تم استقبال تحويل"
+                        else
+                            "استقبال التحويلات",
                         color = TextDark,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold
@@ -190,7 +210,10 @@ private fun RestProMessagesScreen(
                     Spacer(Modifier.height(7.dp))
 
                     Text(
-                        "ستظهر تفاصيل التحويل الوارد هنا فور التعرف عليه",
+                        if (latestTransfer != null)
+                            "أحدث عملية محفوظة على الهاتف"
+                        else
+                            "ستظهر تفاصيل التحويل الوارد هنا فور التعرف عليه",
                         color = TextMuted,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
@@ -206,15 +229,63 @@ private fun RestProMessagesScreen(
                             .background(PageBackground)
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        DetailRow("المبلغ الوارد", "—")
+
+                        DetailRow(
+                            "المبلغ الوارد",
+                            latestTransfer?.let {
+                                "${it.amount} جنيه"
+                            } ?: "لا توجد عمليات"
+                        )
+
                         HorizontalDivider(color = BorderColor)
-                        DetailRow("رقم العملية", "—")
+
+                        DetailRow(
+                            "رقم العملية",
+                            latestTransfer?.transactionId ?: "—"
+                        )
+
                         HorizontalDivider(color = BorderColor)
-                        DetailRow("نوع التحويل", "—")
+
+                        DetailRow(
+                            "نوع التحويل",
+                            latestTransfer?.let {
+                                when (it.provider) {
+                                    "VODAFONE_CASH" -> "Vodafone Cash"
+                                    "INSTAPAY" -> "InstaPay"
+                                    else -> it.provider
+                                }
+                            } ?: "—"
+                        )
+
                         HorizontalDivider(color = BorderColor)
-                        DetailRow("اسم المرسل", "—")
+
+                        DetailRow(
+                            "اسم المرسل",
+                            latestTransfer?.senderName
+                                ?.takeIf { it.isNotBlank() } ?: "—"
+                        )
+
                         HorizontalDivider(color = BorderColor)
-                        DetailRow("تاريخ ووقت العملية", "—")
+
+                        DetailRow(
+                            "تاريخ ووقت العملية",
+                            latestTransfer?.let {
+                                listOf(
+                                    it.transactionDate,
+                                    it.transactionTime
+                                )
+                                    .filter { value -> value.isNotBlank() }
+                                    .joinToString(" - ")
+                                    .ifBlank { "—" }
+                            } ?: "—"
+                        )
+
+                        HorizontalDivider(color = BorderColor)
+
+                        DetailRow(
+                            "عدد العمليات المحفوظة",
+                            transfers.size.toString()
+                        )
                     }
 
                     Spacer(Modifier.height(20.dp))

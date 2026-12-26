@@ -23,29 +23,23 @@ import kotlinx.coroutines.flow.Flow
 data class TransferEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-
     val provider: String,
     val amount: String,
     val currency: String = "EGP",
-
     val senderPhone: String = "",
     val senderName: String = "",
     val walletNumber: String = "",
     val balance: String = "",
-
     val transactionDate: String = "",
     val transactionTime: String = "",
     val transactionId: String,
-
     val rawMessage: String = "",
     val receivedAt: Long = System.currentTimeMillis(),
-
     val syncStatus: String = "PENDING"
 )
 
 @Dao
 interface TransferDao {
-
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(transfer: TransferEntity): Long
 
@@ -61,11 +55,17 @@ interface TransferDao {
     @Query("SELECT COUNT(*) FROM transfers")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT * FROM transfers WHERE syncStatus = 'PENDING' ORDER BY receivedAt ASC")
+    @Query("SELECT * FROM transfers WHERE syncStatus = 'PENDING' OR syncStatus = 'SENDING' ORDER BY receivedAt ASC")
     suspend fun getPendingTransfers(): List<TransferEntity>
 
     @Query("UPDATE transfers SET syncStatus = :status WHERE transactionId = :transactionId")
     suspend fun updateSyncStatus(transactionId: String, status: String)
+
+    @Query("UPDATE transfers SET syncStatus = 'DELIVERED' WHERE transactionId = :transactionId")
+    suspend fun markDelivered(transactionId: String)
+
+    @Query("UPDATE transfers SET syncStatus = 'PENDING' WHERE transactionId = :transactionId")
+    suspend fun markPending(transactionId: String)
 
     @Query("DELETE FROM transfers WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -77,11 +77,9 @@ interface TransferDao {
     exportSchema = false
 )
 abstract class TransferDatabase : RoomDatabase() {
-
     abstract fun transferDao(): TransferDao
 
     companion object {
-
         @Volatile
         private var INSTANCE: TransferDatabase? = null
 
@@ -91,9 +89,7 @@ abstract class TransferDatabase : RoomDatabase() {
                     context.applicationContext,
                     TransferDatabase::class.java,
                     "restpro_messages.db"
-                ).build().also {
-                    INSTANCE = it
-                }
+                ).build().also { INSTANCE = it }
             }
         }
     }

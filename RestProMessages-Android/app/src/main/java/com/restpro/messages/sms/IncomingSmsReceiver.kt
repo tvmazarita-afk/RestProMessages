@@ -7,113 +7,55 @@ import android.provider.Telephony
 import android.util.Log
 import com.restpro.messages.data.local.TransferDatabase
 import com.restpro.messages.data.local.TransferEntity
+import com.restpro.messages.sync.TransferSyncWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class IncomingSmsReceiver : BroadcastReceiver() {
-
     override fun onReceive(context: Context, intent: Intent) {
-
-        if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) {
-            return
-        }
-
+        if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-
         if (messages.isEmpty()) return
 
         val pendingResult = goAsync()
         val appContext = context.applicationContext
-
         CoroutineScope(Dispatchers.IO).launch {
-
             try {
-                val database = TransferDatabase.getInstance(appContext)
-                val dao = database.transferDao()
-
-                // تجميع أجزاء الرسالة الواحدة
-                val groupedMessages = messages.groupBy {
-                    it.originatingAddress.orEmpty()
-                }
-
-                for ((sender, parts) in groupedMessages) {
-
-                    val body = parts.joinToString("") {
-                        it.messageBody.orEmpty()
-                    }
-
+                val dao = TransferDatabase.getInstance(appContext).transferDao()
+                val grouped = messages.groupBy { it.originatingAddress.orEmpty() }
+                var insertedAny = false
+                for ((sender, parts) in grouped) {
+                    val body = parts.joinToString("") { it.messageBody.orEmpty() }
                     if (body.isBlank()) continue
-
-                    // تحليل الرسالة
-                    val result = TransferMessageParser.parse(sender, body)
-                        ?: continue
-
-                    // لا نحفظ عملية بدون رقم عملية
-                    val transactionId = result.transactionId
-                        ?.trim()
-                        ?.takeIf { it.isNotEmpty() }
-                        ?: continue
-
-                    val transfer = TransferEntity(
-
-                        provider = result.provider,
-
-                        amount = result.amount,
-
-                        senderPhone = result.senderPhone.orEmpty(),
-
-                        senderName = result.senderName.orEmpty(),
-
-                        walletNumber = result.walletNumber.orEmpty(),
-
-                        balance = result.balance.orEmpty(),
-
-                        transactionDate = result.date.orEmpty(),
-
-                        transactionTime = result.time.orEmpty(),
-
+                    val parsed = TransferMessageParser.parse(sender, body) ?: continue
+                    val transactionId = parsed.transactionId?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+                    val entity = TransferEntity(
+                        provider = parsed.provider,
+                        amount = parsed.amount,
+                        senderPhone = parsed.senderPhone.orEmpty(),
+                        senderName = parsed.senderName.orEmpty(),
+                        walletNumber = parsed.walletNumber.orEmpty(),
+                        balance = parsed.balance.orEmpty(),
+                        transactionDate = parsed.date.orEmpty(),
+                        transactionTime = parsed.time.orEmpty(),
                         transactionId = transactionId,
-
-                        rawMessage = result.originalBody,
-
-                        receivedAt = parts.maxOfOrNull {
-                            it.timestampMillis
-                        } ?: System.currentTimeMillis(),
-
+                        rawMessage = parsed.originalBody,
+                        receivedAt = parts.maxOfOrNull { it.timestampMillis } ?: System.currentTimeMillis(),
                         syncStatus = "PENDING"
                     )
-
-                    // الحفظ مع منع تكرار رقم العملية
-                    val insertedId = dao.insert(transfer)
-
-                    if (insertedId != -1L) {
-
-                        Log.i(
-                            "RestProMessages",
-                            "Incoming transfer saved: " +
-                                "${result.provider}, amount=${result.amount}"
-                        )
-
+                    val id = dao.insert(entity)
+                    if (id != -1L) {
+                        insertedAny = true
+                        Log.i("RestProMessages", "Incoming transfer saved: ${parsed.provider}, amount=${parsed.amount}")
                     } else {
-
-                        Log.i(
-                            "RestProMessages",
-                            "Duplicate transfer ignored: $transactionId"
-                        )
+                        Log.i("RestProMessages", "Duplicate transfer ignored: $transactionId")
                     }
                 }
-
+                if (insertedAny) TransferSyncWorker.enqueueImmediate(appContext)
             } catch (e: Exception) {
-
-                Log.e(
-                    "RestProMessages",
-                    "Failed to save incoming transfer",
-                    e
-                )
-
+                Log.e("RestProMessages", "Failed to save incoming transfer", e)
             } finally {
-
                 pendingResult.finish()
             }
         }

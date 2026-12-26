@@ -1,404 +1,88 @@
-
 package com.restpro.messages
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.restpro.messages.data.local.TransferDatabase
-import com.restpro.messages.data.local.TransferEntity
-
-private val RestProNavy = Color(0xFF14243A)
-private val RestProBlue = Color(0xFF4779ED)
-private val RestProGreen = Color(0xFF21B88A)
-private val PageBackground = Color(0xFFF3F6FB)
-private val CardBackground = Color(0xFFFFFFFF)
-private val TextDark = Color(0xFF182235)
-private val TextMuted = Color(0xFF718096)
-private val BorderColor = Color(0xFFE7EDF5)
+import com.restpro.messages.ui.MessagesViewModel
 
 class MainActivity : ComponentActivity() {
-
-    private val smsPermissionLauncher =
-        registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) {
-            // Permission status is refreshed when the user checks again.
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        window.statusBarColor = AndroidColor.rgb(20, 36, 58)
-        window.navigationBarColor = AndroidColor.rgb(243, 246, 251)
-
-        setContent {
-            MaterialTheme {
-                RestProMessagesScreen(
-                    hasSmsPermission = {
-                        ContextCompat.checkSelfPermission(
-                            this,
-                            Manifest.permission.RECEIVE_SMS
-                        ) == PackageManager.PERMISSION_GRANTED
-                    },
-                    requestSmsPermission = {
-                        smsPermissionLauncher.launch(
-                            Manifest.permission.RECEIVE_SMS
-                        )
-                    }
-                )
-            }
-        }
+        setContent { MaterialTheme { MessagesScreen() } }
     }
 }
 
 @Composable
-private fun RestProMessagesScreen(
-    hasSmsPermission: () -> Boolean,
-    requestSmsPermission: () -> Unit
-) {
-    val context = LocalContext.current
-
-    val database = remember {
-        TransferDatabase.getInstance(context)
+private fun MessagesScreen(vm: MessagesViewModel = viewModel()) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val state by vm.state.collectAsState()
+    val servers by vm.discoveredServers.collectAsState()
+    val db = remember { TransferDatabase.getInstance(context) }
+    val transfers by db.transferDao().observeAll().collectAsState(initial = emptyList())
+    var smsAllowed by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        smsAllowed = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
     }
 
-    val transfers by database.transferDao()
-        .observeAll()
-        .collectAsState(initial = emptyList())
-
-    val latestTransfer = transfers.firstOrNull()
-
-    var permissionGranted by remember {
-        mutableStateOf(hasSmsPermission())
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = PageBackground
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-        ) {
-
-            // RestPro identity header
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        RestProNavy,
-                        RoundedCornerShape(
-                            bottomStart = 26.dp,
-                            bottomEnd = 26.dp
-                        )
-                    )
-                    .padding(top = 28.dp, bottom = 34.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(66.dp)
-                        .clip(RoundedCornerShape(19.dp))
-                        .background(Color.White.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "R",
-                        color = Color.White,
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    "RestPro Messages",
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(5.dp))
-
-                Text(
-                    "إدارة واستقبال التحويلات",
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 14.sp
-                )
-            }
-
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .offset(y = (-20).dp),
-                shape = RoundedCornerShape(23.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = CardBackground
-                ),
-                elevation = CardDefaults.cardElevation(3.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-
-                    Box(
-                        modifier = Modifier
-                            .size(88.dp)
-                            .clip(CircleShape)
-                            .background(
-                                RestProGreen.copy(alpha = 0.12f)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(65.dp)
-                                .clip(CircleShape)
-                                .background(RestProGreen),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "✓",
-                                color = Color.White,
-                                fontSize = 40.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(15.dp))
-
-                    Text(
-                        if (latestTransfer != null)
-                            "تم استقبال تحويل"
-                        else
-                            "استقبال التحويلات",
-                        color = TextDark,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(Modifier.height(7.dp))
-
-                    Text(
-                        if (latestTransfer != null)
-                            "أحدث عملية محفوظة على الهاتف"
-                        else
-                            "ستظهر تفاصيل التحويل الوارد هنا فور التعرف عليه",
-                        color = TextMuted,
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 21.sp
-                    )
-
-                    Spacer(Modifier.height(22.dp))
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(PageBackground)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-
-                        DetailRow(
-                            "المبلغ الوارد",
-                            latestTransfer?.let {
-                                "${it.amount} جنيه"
-                            } ?: "لا توجد عمليات"
-                        )
-
-                        HorizontalDivider(color = BorderColor)
-
-                        DetailRow(
-                            "رقم العملية",
-                            latestTransfer?.transactionId ?: "—"
-                        )
-
-                        HorizontalDivider(color = BorderColor)
-
-                        DetailRow(
-                            "نوع التحويل",
-                            latestTransfer?.let {
-                                when (it.provider) {
-                                    "VODAFONE_CASH" -> "Vodafone Cash"
-                                    "INSTAPAY" -> "InstaPay"
-                                    else -> it.provider
-                                }
-                            } ?: "—"
-                        )
-
-                        HorizontalDivider(color = BorderColor)
-
-                        DetailRow(
-                            "اسم المرسل",
-                            latestTransfer?.senderName
-                                ?.takeIf { it.isNotBlank() } ?: "—"
-                        )
-
-                        HorizontalDivider(color = BorderColor)
-
-                        DetailRow(
-                            "تاريخ ووقت العملية",
-                            latestTransfer?.let {
-                                listOf(
-                                    it.transactionDate,
-                                    it.transactionTime
-                                )
-                                    .filter { value -> value.isNotBlank() }
-                                    .joinToString(" - ")
-                                    .ifBlank { "—" }
-                            } ?: "—"
-                        )
-
-                        HorizontalDivider(color = BorderColor)
-
-                        DetailRow(
-                            "عدد العمليات المحفوظة",
-                            transfers.size.toString()
-                        )
-                    }
-
-                    Spacer(Modifier.height(20.dp))
-
-                    Button(
-                        onClick = {
-                            permissionGranted = hasSmsPermission()
-                            if (!permissionGranted) {
-                                requestSmsPermission()
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = RestProBlue
-                        )
-                    ) {
-                        Text(
-                            if (permissionGranted)
-                                "تحديث حالة الاستقبال"
-                            else
-                                "تفعيل استقبال الرسائل",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Text(
-                        if (permissionGranted)
-                            "صلاحية استقبال الرسائل مفعّلة"
-                        else
-                            "يجب تفعيل صلاحية استقبال الرسائل",
-                        color = if (permissionGranted)
-                            RestProGreen else TextMuted,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center
-                    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("RestPro Messages", style = MaterialTheme.typography.headlineMedium)
+        Text(if (state.pairing == null) "غير مقترن" else if (state.connected) "متصل بالكمبيوتر" else "غير متصل")
+        if (state.pairing == null) {
+            Text("اقتران الكمبيوتر", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(state.host, vm::updateHost, Modifier.fillMaxWidth(), label = { Text("IP + Port") }, placeholder = { Text("192.168.1.4:8765") })
+            OutlinedTextField(state.code, vm::updateCode, Modifier.fillMaxWidth(), label = { Text("كود الاقتران (8 أرقام)") })
+            OutlinedTextField(state.deviceName, vm::updateDeviceName, Modifier.fillMaxWidth(), label = { Text("اسم الهاتف") })
+            Text("أجهزة RestPro المكتشفة")
+            servers.forEach { s -> OutlinedButton(onClick = { vm.selectServer(s) }, Modifier.fillMaxWidth()) { Text("${s.serviceName} — ${s.host}:${s.port}") } }
+            Button(onClick = vm::initiatePairing, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(if (state.busy) "جارٍ الاتصال..." else "بدء الاقتران") }
+            state.activeSession?.let { s ->
+                Text("كود التحقق: ${s.verificationCode}", style = MaterialTheme.typography.headlineSmall)
+                Text("أكد الكود على الكمبيوتر ثم اضغط تأكيد.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.confirmOnPhone(true) }, enabled = !state.busy, modifier = Modifier.weight(1f)) { Text("تأكيد") }
+                    OutlinedButton(onClick = { vm.confirmOnPhone(false) }, enabled = !state.busy, modifier = Modifier.weight(1f)) { Text("إلغاء") }
                 }
             }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 18.dp,
-                        end = 18.dp,
-                        bottom = 24.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                HorizontalDivider(color = BorderColor)
-
-                Spacer(Modifier.height(14.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(RestProBlue)
-                    )
-
-                    Spacer(Modifier.width(8.dp))
-
-                    Text(
-                        "في انتظار ربط الكمبيوتر بنظام RestPro",
-                        color = TextMuted,
-                        fontSize = 12.sp
-                    )
+        } else {
+            Text("الكمبيوتر: ${state.pairing?.serverName.orEmpty()}")
+            Text(if (state.config.transfersEnabled) "استقبال التحويلات مفعّل من الكمبيوتر" else "استقبال التحويلات غير مفعّل من الكمبيوتر")
+            Button(onClick = vm::syncNow, modifier = Modifier.fillMaxWidth()) { Text("مزامنة الآن") }
+            OutlinedButton(onClick = vm::refreshConnection, modifier = Modifier.fillMaxWidth()) { Text("فحص الاتصال") }
+            Text("آخر مزامنة: ${state.lastSync}")
+        }
+        if (!smsAllowed) {
+            Text("صلاحية استقبال الرسائل مطلوبة")
+            Button(onClick = { permission.launch(Manifest.permission.RECEIVE_SMS) }) { Text("تفعيل استقبال الرسائل") }
+        }
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        state.lastError?.let { Text("آخر خطأ مزامنة: $it", color = MaterialTheme.colorScheme.error) }
+        Text("سجل التحويلات (${transfers.size})", style = MaterialTheme.typography.titleLarge)
+        transfers.forEach { item ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("${item.provider} — ${item.amount} جنيه", style = MaterialTheme.typography.titleMedium)
+                    Text(item.senderName.ifBlank { "مرسل غير محدد" })
+                    Text("رقم العملية: ${item.transactionId}")
+                    Text("الحالة: ${item.syncStatus}")
                 }
-
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    "RestPro Messages",
-                    color = RestProNavy,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
-    }
-}
-
-@Composable
-private fun DetailRow(
-    label: String,
-    value: String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 11.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            color = TextMuted,
-            fontSize = 13.sp
-        )
-
-        Text(
-            value,
-            color = TextDark,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
-        )
     }
 }

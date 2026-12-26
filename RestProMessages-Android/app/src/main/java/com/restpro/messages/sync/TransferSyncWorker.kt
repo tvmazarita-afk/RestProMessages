@@ -43,7 +43,7 @@ class TransferSyncWorker(context: Context, params: WorkerParameters) : Coroutine
         private fun applyConfig(app: RestProMessagesApp, dto: RemoteDeviceConfigDto) {
             val current = app.pairingStore.loadConfig()
             if (dto.configVersion >= current.configVersion) {
-                app.pairingStore.saveConfig(DeviceRemoteConfig(dto.transfersEnabled, dto.configVersion, System.currentTimeMillis()))
+                app.pairingStore.saveConfig(DeviceRemoteConfig(transfersEnabled = dto.transfersEnabled, configVersion = dto.configVersion, updatedAtEpochMs = System.currentTimeMillis()))
             }
         }
 

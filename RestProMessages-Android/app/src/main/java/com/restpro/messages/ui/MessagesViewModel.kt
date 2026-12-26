@@ -160,7 +160,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         val credentials = PairingCredentials(deviceId, store.getDeviceName(), token, s.serverId,
             s.serverName, s.baseUrl, s.fingerprint, System.currentTimeMillis())
         store.savePairing(credentials)
-        if (config != null) store.saveConfig(DeviceRemoteConfig(config.transfersEnabled, config.configVersion, System.currentTimeMillis()))
+        if (config != null) store.saveConfig(DeviceRemoteConfig(transfersEnabled = config.transfersEnabled, configVersion = config.configVersion, updatedAtEpochMs = System.currentTimeMillis()))
         store.setLastSync(System.currentTimeMillis()); store.setLastError(null)
         app.mdnsDiscovery.stopDiscovery()
         _state.value = _state.value.copy(pairing = credentials, config = store.loadConfig(),
@@ -183,7 +183,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
                         _state.value = _state.value.copy(busy = false, pairing = null, connected = false, status = "تم إلغاء الاقتران من الكمبيوتر.")
                         app.mdnsDiscovery.startDiscovery()
                     } else {
-                        d.config?.let { store.saveConfig(DeviceRemoteConfig(it.transfersEnabled, it.configVersion, System.currentTimeMillis())) }
+                        d.config?.let { store.saveConfig(DeviceRemoteConfig(transfersEnabled = it.transfersEnabled, configVersion = it.configVersion, updatedAtEpochMs = System.currentTimeMillis())) }
                         _state.value = _state.value.copy(busy = false, connected = d.status.equals("ACTIVE", true),
                             config = store.loadConfig(), lastSync = store.getLastSync(), lastError = store.getLastError(), error = null)
                         TransferSyncWorker.enqueueImmediate(app)

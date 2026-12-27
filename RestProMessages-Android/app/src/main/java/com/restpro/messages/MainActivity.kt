@@ -37,6 +37,9 @@ import androidx.core.content.ContextCompat
 import com.restpro.messages.data.local.TransferDatabase
 import com.restpro.messages.data.local.TransferEntity
 import com.restpro.messages.sync.SyncScheduler
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.restpro.messages.ui.MessagesViewModel
+import com.restpro.messages.ui.MessagesUiState
 
 private val ink = Color(0xFF20243A)
 private val navy = Color(0xFF25264B)
@@ -113,6 +116,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
     val context = LocalContext.current
+    val pairingVm: MessagesViewModel = viewModel()
+    val pairingState by pairingVm.state.collectAsState()
     val dao = remember { TransferDatabase.getInstance(context).transferDao() }
     val transfers by dao.observeAll().collectAsState(initial = emptyList())
     val prefs = remember { context.getSharedPreferences("restpro_messages", 0) }
@@ -120,6 +125,7 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
     var server by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
     var pairingCode by remember { mutableStateOf(prefs.getString("pairing_code", "") ?: "") }
     var autoSync by remember { mutableStateOf(prefs.getBoolean("auto_sync", true)) }
+    LaunchedEffect(server, pairingCode) { pairingVm.updateHost(server); pairingVm.updateCode(pairingCode) }
     val totalAmount = transfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
     val pending = transfers.count { it.syncStatus != "SYNCED" }
     val synced = transfers.size - pending
@@ -136,7 +142,7 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
         }) { padding ->
             when (tab) {
                 Tab.HOME -> HomePage(Modifier.padding(padding), transfers, totalAmount, pending, synced, smsGranted,
-                    server.isNotBlank() && pairingCode.length == 8, { tab = Tab.TRANSFERS }, requestSms)
+                    pairingState.pairing != null, { tab = Tab.TRANSFERS }, requestSms)
                 Tab.TRANSFERS -> TransfersPage(Modifier.padding(padding), transfers)
                 Tab.STATS -> StatsPage(Modifier.padding(padding), transfers, totalAmount, pending, synced)
                 Tab.SETTINGS -> SettingsPage(Modifier.padding(padding), server, pairingCode, autoSync, smsGranted,
@@ -150,15 +156,16 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
                             prefs.edit().putString("server_url", cleanServer)
                                 .putString("pairing_code", cleanCode).putBoolean("auto_sync", autoSync).apply()
                             if (autoSync) SyncScheduler.schedule(context) else SyncScheduler.cancel(context)
-                            Toast.makeText(context,
-                                "تم حفظ البيانات على الهاتف. لم يتم تأكيد الاتصال بالكمبيوتر بعد.",
-                                Toast.LENGTH_LONG).show()
+                            pairingVm.updateHost(cleanServer)
+                            pairingVm.updateCode(cleanCode)
+                            pairingVm.initiatePairing()
+                            Toast.makeText(context, "بدأ طلب الاقتران. أكمل التأكيد من الهاتف والكمبيوتر.", Toast.LENGTH_LONG).show()
                         }
                     }, requestSms, {
                         prefs.edit().putString("server_url", server.trim().trimEnd('/'))
                             .putString("pairing_code", pairingCode).putBoolean("auto_sync", autoSync).apply()
-                        SyncScheduler.runNow(context)
-                    })
+                        pairingVm.syncNow()
+                    }, pairingState, { pairingVm.initiatePairing() }, { pairingVm.confirmOnPhone(it) }, { pairingVm.refreshConnection() })
             }
         }
     }
@@ -360,7 +367,8 @@ private fun StatsPage(modifier: Modifier, transfers: List<TransferEntity>, total
 @Composable
 private fun SettingsPage(modifier: Modifier, server: String, code: String, auto: Boolean, smsGranted: Boolean,
     onServer: (String) -> Unit, onCode: (String) -> Unit, onAuto: (Boolean) -> Unit,
-    save: () -> Unit, requestSms: () -> Unit, syncNow: () -> Unit) {
+    save: () -> Unit, requestSms: () -> Unit, syncNow: () -> Unit, pairingState: MessagesUiState,
+    startPairing: () -> Unit, confirmPairing: (Boolean) -> Unit, refreshPairing: () -> Unit) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("الإعدادات", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("ربط التطبيق ببرنامج RestPro على الكمبيوتر", color = gray, fontSize = 12.sp)
@@ -401,8 +409,27 @@ private fun SettingsPage(modifier: Modifier, server: String, code: String, auto:
             }
         }
         Spacer(Modifier.height(15.dp))
-        Button(onClick = save, enabled = server.isNotBlank() && code.length == 8,
-            modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(13.dp)) { Text("حفظ بيانات الاقتران") }
+        Button(onClick = save, enabled = server.isNotBlank() && code.length == 8 && !pairingState.busy && pairingState.pairing == null,
+            modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(13.dp)) { Text(if (pairingState.busy) "جارٍ تنفيذ الاقتران..." else "بدء الاقتران") }
+        if (pairingState.activeSession != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(top = 10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("كود التحقق", color = gray, fontSize = 12.sp)
+                    Text(pairingState.activeSession!!.verificationCode, color = purple, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp)
+                    Text("راجع الكود الظاهر على الكمبيوتر ثم أكّد من الهاتف.", color = gray, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { confirmPairing(true) }, enabled = !pairingState.busy, modifier = Modifier.weight(1f)) { Text("تأكيد") }
+                        OutlinedButton(onClick = { confirmPairing(false) }, enabled = !pairingState.busy, modifier = Modifier.weight(1f)) { Text("رفض") }
+                    }
+                }
+            }
+        }
+        if (pairingState.pairing != null) {
+            StatusRow("اقتران الكمبيوتر", if (pairingState.connected) "متصل" else "تم الاقتران - غير متصل", pairingState.connected)
+            OutlinedButton(onClick = refreshPairing, enabled = !pairingState.busy, modifier = Modifier.fillMaxWidth()) { Text("فحص اتصال الكمبيوتر") }
+        }
+        pairingState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+        pairingState.status?.let { Text(it, color = purple, fontSize = 11.sp) }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = syncNow, enabled = server.isNotBlank() && code.length == 8,
             modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp)) { Text("مزامنة التحويلات الآن") }

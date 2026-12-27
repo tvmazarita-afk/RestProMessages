@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -223,25 +225,36 @@ private fun HomePage(modifier: Modifier, transfers: List<TransferEntity>, total:
 @Composable
 private fun BrandMark(provider: String, size: androidx.compose.ui.unit.Dp = 38.dp) {
     val insta = provider.equals("INSTAPAY", true) || provider.equals("InstaPay", true)
-    Text(
-        if (insta) "InstaPay" else "Vodafone Cash",
-        color = if (insta) Color(0xFF6B5CE7) else Color(0xFFE60000),
-        fontSize = (size.value * .34f).sp,
-        fontWeight = FontWeight.ExtraBold,
-        maxLines = 1
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Image(
+            painter = painterResource(if (insta) R.drawable.instapay_brand_mark else R.drawable.vodafone_cash_brand_mark),
+            contentDescription = if (insta) "InstaPay logo" else "Vodafone Cash logo",
+            modifier = Modifier.size(size)
+        )
+        if (insta) {
+            Text(
+                "INSTAPAY",
+                color = Color(0xFF552080),
+                fontSize = (size.value * .34f).sp,
+                fontWeight = FontWeight.Black,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                maxLines = 1
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy((-3).dp)) {
+                Text("vodafone", color = Color(0xFFE60000), fontSize = (size.value * .34f).sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("cash", color = Color(0xFFE60000), fontSize = (size.value * .30f).sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
 }
 
 @Composable
 private fun BrandTitle(provider: String, subtitle: String? = null) {
-    val insta = provider.equals("INSTAPAY", true) || provider.equals("InstaPay", true)
     Column {
-        Text(
-            if (insta) "InstaPay" else "Vodafone Cash",
-            color = if (insta) Color(0xFF6B5CE7) else Color(0xFFE60000),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
+        BrandMark(provider, 40.dp)
         if (subtitle != null) Text(subtitle, color = gray, fontSize = 10.sp)
     }
 }

@@ -23,7 +23,9 @@ class RestProMessagesApp : Application() {
         pairingStore = PairingStore(this)
         apiClient = RestProApiClient()
         mdnsDiscovery = MdnsDiscoveryManager(this)
-        PairedTransferSyncWorker.ensurePeriodicScheduled(this)
+        if (getSharedPreferences("restpro_messages", MODE_PRIVATE).getBoolean("auto_sync", true)) {
+            PairedTransferSyncWorker.ensurePeriodicScheduled(this)
+        }
         PairedTransferSyncWorker.enqueueImmediate(this)
     }
 }

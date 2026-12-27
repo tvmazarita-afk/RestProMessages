@@ -14,7 +14,8 @@ class TransferSyncWorker(appContext: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val prefs = applicationContext.getSharedPreferences("restpro_messages", Context.MODE_PRIVATE)
         val baseUrl = prefs.getString("server_url", "").orEmpty().trim().trimEnd('/')
-        if (baseUrl.isBlank() || !prefs.getBoolean("auto_sync", true)) return@withContext Result.success()
+        val pairingCode = prefs.getString("pairing_code", "").orEmpty()
+        if (baseUrl.isBlank() || pairingCode.length != 8 || !prefs.getBoolean("auto_sync", true)) return@withContext Result.success()
 
         val dao = TransferDatabase.getInstance(applicationContext).transferDao()
         val pending = dao.getPendingTransfers()
@@ -31,6 +32,7 @@ class TransferSyncWorker(appContext: Context, params: WorkerParameters) : Corout
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
+                    setRequestProperty("X-RestPro-Pairing-Code", pairingCode)
                 }
                 val payload = JSONObject().apply {
                     put("provider", transfer.provider)
@@ -47,12 +49,8 @@ class TransferSyncWorker(appContext: Context, params: WorkerParameters) : Corout
                     put("receivedAt", transfer.receivedAt)
                 }
                 connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
-                if (code in 200..299) {
-                    dao.updateSyncStatus(transfer.transactionId, "SYNCED")
-                } else {
-                    return@withContext Result.retry()
-                }
+                if (connection.responseCode in 200..299) dao.updateSyncStatus(transfer.transactionId, "SYNCED")
+                else return@withContext Result.retry()
             } catch (_: Exception) {
                 return@withContext Result.retry()
             } finally {

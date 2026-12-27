@@ -2,6 +2,9 @@ package com.restpro.messages
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -43,17 +46,65 @@ private val gray = Color(0xFF85899A)
 private enum class Tab(val title: String) { HOME("الرئيسية"), TRANSFERS("التحويلات"), STATS("الإحصائيات"), SETTINGS("الإعدادات") }
 
 class MainActivity : ComponentActivity() {
-    private val askSms = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private var smsPermissionGranted by mutableStateOf(false)
+
+    private val askSms = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        smsPermissionGranted = granted
+        val message = if (granted) {
+            "تم تفعيل استقبال الرسائل بنجاح"
+        } else {
+            "لم يتم منح الإذن. لن يستطيع التطبيق استقبال رسائل التحويلات."
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        refreshSmsPermission()
         window.statusBarColor = android.graphics.Color.rgb(37, 38, 75)
         window.navigationBarColor = android.graphics.Color.rgb(247, 247, 250)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = purple, secondary = green, background = page)) {
-                val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-                MessagesApp(granted) { askSms.launch(Manifest.permission.RECEIVE_SMS) }
+                MessagesApp(smsPermissionGranted) { requestSmsPermission() }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSmsPermission()
+    }
+
+    private fun refreshSmsPermission() {
+        smsPermissionGranted =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) ==
+                PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestSmsPermission() {
+        if (smsPermissionGranted) {
+            Toast.makeText(this, "صلاحية استقبال الرسائل مفعّلة بالفعل", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val prefs = getSharedPreferences("restpro_messages", MODE_PRIVATE)
+        val requestedBefore = prefs.getBoolean("sms_permission_requested", false)
+        val shouldExplain = shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS)
+
+        if (requestedBefore && !shouldExplain) {
+            Toast.makeText(
+                this,
+                "تم رفض الإذن سابقًا. فعّله من إعدادات التطبيق للسماح باستقبال الرسائل.",
+                Toast.LENGTH_LONG
+            ).show()
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = android.net.Uri.fromParts("package", packageName, null)
+            })
+            return
+        }
+
+        prefs.edit().putBoolean("sms_permission_requested", true).apply()
+        askSms.launch(Manifest.permission.RECEIVE_SMS)
     }
 }
 

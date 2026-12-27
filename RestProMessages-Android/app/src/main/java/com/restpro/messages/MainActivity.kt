@@ -223,36 +223,26 @@ private fun HomePage(modifier: Modifier, transfers: List<TransferEntity>, total:
 @Composable
 private fun BrandMark(provider: String, size: androidx.compose.ui.unit.Dp = 38.dp) {
     val insta = provider.equals("INSTAPAY", true) || provider.equals("InstaPay", true)
-    val accent = if (insta) Color(0xFF3155A6) else Color(0xFFE60000)
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(if (insta) 11.dp else size / 2))
-            .background(if (insta) Color(0xFFEAF0FF) else Color(0xFFFFEEEE)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (insta) {
-            Text("in", color = Color(0xFF3155A6), fontWeight = FontWeight.Black,
-                fontSize = (size.value * .43f).sp, letterSpacing = (-1).sp)
-        } else {
-            // Vodafone's red roundel with a white speech-mark inspired brand initial.
-            Text("v", color = Color.White, fontWeight = FontWeight.Black,
-                fontSize = (size.value * .62f).sp,
-                modifier = Modifier.clip(CircleShape).background(accent).padding(horizontal = 7.dp, vertical = 1.dp))
-        }
-    }
+    Text(
+        if (insta) "InstaPay" else "Vodafone Cash",
+        color = if (insta) Color(0xFF6B5CE7) else Color(0xFFE60000),
+        fontSize = (size.value * .34f).sp,
+        fontWeight = FontWeight.ExtraBold,
+        maxLines = 1
+    )
 }
 
 @Composable
 private fun BrandTitle(provider: String, subtitle: String? = null) {
     val insta = provider.equals("INSTAPAY", true) || provider.equals("InstaPay", true)
-    val accent = if (insta) Color(0xFF3155A6) else Color(0xFFE60000)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        BrandMark(if (insta) "INSTAPAY" else "VODAFONE_CASH", 34.dp)
-        Spacer(Modifier.width(9.dp))
-        Column {
-            Text(if (insta) "InstaPay" else "Vodafone Cash", color = accent,
-                fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-            if (subtitle != null) Text(subtitle, color = gray, fontSize = 10.sp)
-        }
+    Column {
+        Text(
+            if (insta) "InstaPay" else "Vodafone Cash",
+            color = if (insta) Color(0xFF6B5CE7) else Color(0xFFE60000),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        if (subtitle != null) Text(subtitle, color = gray, fontSize = 10.sp)
     }
 }
 

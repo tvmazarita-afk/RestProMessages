@@ -142,10 +142,18 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
                 Tab.SETTINGS -> SettingsPage(Modifier.padding(padding), server, pairingCode, autoSync, smsGranted,
                     { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it },
                     {
-                        prefs.edit().putString("server_url", server.trim().trimEnd('/'))
-                            .putString("pairing_code", pairingCode).putBoolean("auto_sync", autoSync).apply()
-                        if (autoSync && server.isNotBlank() && pairingCode.length == 8) SyncScheduler.schedule(context)
-                        else SyncScheduler.cancel(context)
+                        val cleanServer = server.trim().trimEnd('/')
+                        val cleanCode = pairingCode.trim()
+                        if (cleanServer.isBlank() || cleanCode.length != 8 || !cleanCode.all(Char::isDigit)) {
+                            Toast.makeText(context, "راجع عنوان الكمبيوتر وتأكد أن كود الاقتران 8 أرقام", Toast.LENGTH_LONG).show()
+                        } else {
+                            prefs.edit().putString("server_url", cleanServer)
+                                .putString("pairing_code", cleanCode).putBoolean("auto_sync", autoSync).apply()
+                            if (autoSync) SyncScheduler.schedule(context) else SyncScheduler.cancel(context)
+                            Toast.makeText(context,
+                                "تم حفظ البيانات على الهاتف. لم يتم تأكيد الاتصال بالكمبيوتر بعد.",
+                                Toast.LENGTH_LONG).show()
+                        }
                     }, requestSms, {
                         prefs.edit().putString("server_url", server.trim().trimEnd('/'))
                             .putString("pairing_code", pairingCode).putBoolean("auto_sync", autoSync).apply()

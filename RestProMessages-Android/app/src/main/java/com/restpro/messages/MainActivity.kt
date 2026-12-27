@@ -43,7 +43,6 @@ import com.restpro.messages.ui.MessagesUiState
 import com.restpro.messages.network.AppReleaseInfo
 import com.restpro.messages.network.AppUpdateRepository
 import com.restpro.messages.BuildConfig
-import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.launch
 

@@ -4,7 +4,8 @@ name: Build RestPro Messages APK
 on:
   push:
     branches:
-      - main\n      - feature/pro-dashboard-auto-sync
+      - main
+      - feature/pro-dashboard-auto-sync
   workflow_dispatch:
 
 jobs:

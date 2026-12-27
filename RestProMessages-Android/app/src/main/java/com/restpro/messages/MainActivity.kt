@@ -231,23 +231,6 @@ private fun StatsPage(modifier: Modifier, transfers: List<TransferEntity>, total
         SummaryCard("بانتظار المزامنة", pending.toString(), "عملية", "◷", orange, Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         SummaryCard("تمت مزامنتها", synced.toString(), "عملية", "✓", Color(0xFF3D83C8), Modifier.fillMaxWidth())
-        Spacer(Modifier.height(18.dp))
-        Text("تفصيل حسب وسيلة التحويل", color = ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Spacer(Modifier.height(9.dp))
-        ProviderStat("InstaPay", transfers.count { it.provider.equals("INSTAPAY", true) }, purple)
-        ProviderStat("Vodafone Cash", transfers.count { it.provider.equals("VODAFONE_CASH", true) }, Color(0xFFE34C62))
-    }
-}
-
-@Composable
-private fun ProviderStat(name: String, count: Int, color: Color) {
-    Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(9.dp))
-            Text(name, color = ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(count.toString(), color = ink, fontWeight = FontWeight.Bold)
-        }
     }
 }
 

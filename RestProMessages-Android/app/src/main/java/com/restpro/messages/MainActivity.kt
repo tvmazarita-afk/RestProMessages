@@ -126,6 +126,12 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
     var pairingCode by remember { mutableStateOf(prefs.getString("pairing_code", "") ?: "") }
     var autoSync by remember { mutableStateOf(prefs.getBoolean("auto_sync", true)) }
     LaunchedEffect(server, pairingCode) { pairingVm.updateHost(server); pairingVm.updateCode(pairingCode) }
+    LaunchedEffect(pairingState.pairing) {
+        if (pairingState.pairing != null) {
+            pairingCode = ""
+            prefs.edit().remove("pairing_code").apply()
+        }
+    }
     val totalAmount = transfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
     val pending = transfers.count { it.syncStatus != "SYNCED" }
     val synced = transfers.size - pending

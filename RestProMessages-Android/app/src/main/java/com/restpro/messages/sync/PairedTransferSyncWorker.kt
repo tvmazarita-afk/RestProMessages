@@ -31,7 +31,7 @@ class PairedTransferSyncWorker(context: Context, params: WorkerParameters) : Cor
         fun enqueueImmediate(context: Context) {
             val request = OneTimeWorkRequestBuilder<PairedTransferSyncWorker>()
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS).build()
-            WorkManager.getInstance(context).enqueueUniqueWork(IMMEDIATE, ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(IMMEDIATE, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
 
         fun ensurePeriodicScheduled(context: Context) {

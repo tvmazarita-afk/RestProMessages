@@ -1,4 +1,5 @@
 name: RestPro Messages Android CI
+# Build the current branch head, including SMS retry and in-app update changes.
 
 on:
   push:

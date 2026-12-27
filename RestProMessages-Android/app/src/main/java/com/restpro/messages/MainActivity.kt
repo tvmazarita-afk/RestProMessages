@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.restpro.messages.data.local.TransferDatabase
 import com.restpro.messages.data.local.TransferEntity
 import com.restpro.messages.sync.PairedTransferSyncWorker
@@ -177,7 +178,29 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
                             updateMessage = error.message ?: "تعذر فحص التحديثات. حاول مرة أخرى."
                         } finally { updateChecking = false }
                     } },
-                    { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
+                    { release ->
+                        if (!context.packageManager.canRequestPackageInstalls()) {
+                            Toast.makeText(context, "اسمح للتطبيق بتثبيت التحديثات من هذه الصفحة ثم اضغط تنزيل وتثبيت مرة أخرى.", Toast.LENGTH_LONG).show()
+                            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                        } else {
+                            updateScope.launch {
+                                try {
+                                    updateMessage = "جاري تنزيل التحديث والتحقق منه..."
+                                    val apk = updateRepository.downloadApk(context, release)
+                                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
+                                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(installIntent)
+                                    updateMessage = "تم تجهيز التحديث. أكّد التثبيت في نافذة Android."
+                                } catch (error: Exception) {
+                                    updateMessage = error.message ?: "تعذر تنزيل التحديث."
+                                    Toast.makeText(context, updateMessage, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    })
                 Tab.SETTINGS -> SettingsPage(Modifier.padding(padding), server, pairingCode, autoSync, smsGranted,
                     { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it; prefs.edit().putBoolean("auto_sync", it).apply(); if (it) PairedTransferSyncWorker.ensurePeriodicScheduled(context) else PairedTransferSyncWorker.cancelPeriodic(context) },
                     {
@@ -481,7 +504,7 @@ private fun UpdatesPage(
     message: String,
     release: AppReleaseInfo?,
     checkUpdates: () -> Unit,
-    openRelease: (String) -> Unit
+    installUpdate: (AppReleaseInfo) -> Unit
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("تحديثات التطبيق", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -511,8 +534,9 @@ private fun UpdatesPage(
                         Text(release.notes.take(2500), color = gray, fontSize = 11.sp)
                     }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = { openRelease(release.apkUrl ?: release.releaseUrl) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (release.apkUrl != null) "فتح تنزيل التحديث" else "فتح صفحة الإصدار")
+                    Button(onClick = { if (release.apkUrl != null) installUpdate(release) else installUpdate(release) },
+                        enabled = release.apkUrl != null, modifier = Modifier.fillMaxWidth()) {
+                        Text("تنزيل وتثبيت التحديث")
                     }
                 }
             }

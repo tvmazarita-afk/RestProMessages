@@ -6,8 +6,9 @@ import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
 import com.restpro.messages.data.local.TransferDatabase
+import com.restpro.messages.RestProMessagesApp
 import com.restpro.messages.data.local.TransferEntity
-import com.restpro.messages.sync.SyncScheduler
+import com.restpro.messages.sync.PairedTransferSyncWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,10 +56,12 @@ class IncomingSmsReceiver : BroadcastReceiver() {
                 }
 
                 if (insertedAny) {
+                    val app = appContext as RestProMessagesApp
                     val prefs = appContext.getSharedPreferences("restpro_messages", Context.MODE_PRIVATE)
-                    if (prefs.getBoolean("auto_sync", true) && !prefs.getString("server_url", "").isNullOrBlank()) {
-                        SyncScheduler.schedule(appContext)
-                        SyncScheduler.runNow(appContext)
+                    // Pairing credentials are stored in PairingStore, not the legacy server_url preference.
+                    // Queue the paired worker immediately after saving a newly received transfer.
+                    if (prefs.getBoolean("auto_sync", true) && app.pairingStore.loadPairing() != null) {
+                        PairedTransferSyncWorker.enqueueImmediate(appContext)
                     }
                 }
             } catch (e: Exception) {

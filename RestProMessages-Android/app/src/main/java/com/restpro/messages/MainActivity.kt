@@ -129,15 +129,21 @@ private fun HomePage(modifier: Modifier, transfers: List<TransferEntity>, total:
     smsGranted: Boolean, paired: Boolean, openTransfers: () -> Unit, requestSms: () -> Unit) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header()
+        val instaTransfers = transfers.filter { it.provider.equals("INSTAPAY", true) }
+        val cashTransfers = transfers.filter { it.provider.equals("VODAFONE_CASH", true) }
+        val instaTotal = instaTransfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
+        val cashTotal = cashTransfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
+        val instaPending = instaTransfers.count { it.syncStatus != "SYNCED" }
+        val cashPending = cashTransfers.count { it.syncStatus != "SYNCED" }
         Column(Modifier.offset(y = (-34).dp).padding(horizontal = 16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SummaryCard("إجمالي المبالغ الواردة", money(total), "جنيه مصري", "ج.م", green, Modifier.weight(1f))
-                SummaryCard("عدد التحويلات", transfers.size.toString(), "عملية مستلمة", "↔", purple, Modifier.weight(1f))
+                SummaryCard("إجمالي InstaPay", money(instaTotal), instaTransfers.size.toString() + " عملية", "I", purple, Modifier.weight(1f))
+                SummaryCard("إجمالي Vodafone Cash", money(cashTotal), cashTransfers.size.toString() + " عملية", "V", Color(0xFFE34C62), Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SummaryCard("بانتظار الإرسال", pending.toString(), "عملية معلقة", "◷", orange, Modifier.weight(1f))
-                SummaryCard("تم إرسالها", synced.toString(), "عملية متزامنة", "✓", Color(0xFF3D83C8), Modifier.weight(1f))
+                SummaryCard("عمليات InstaPay المعلقة", instaPending.toString(), "عملية لم تتم مزامنتها", "◷", purple, Modifier.weight(1f))
+                SummaryCard("عمليات الكاش المعلقة", cashPending.toString(), "عملية لم تتم مزامنتها", "◷", Color(0xFFE34C62), Modifier.weight(1f))
             }
             Row(Modifier.padding(top = 21.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("أحدث التحويلات", fontSize = 17.sp, color = ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -220,17 +226,35 @@ private fun TransferRow(item: TransferEntity) {
 
 @Composable
 private fun StatsPage(modifier: Modifier, transfers: List<TransferEntity>, total: Double, pending: Int, synced: Int) {
+    val instaTransfers = transfers.filter { it.provider.equals("INSTAPAY", true) }
+    val cashTransfers = transfers.filter { it.provider.equals("VODAFONE_CASH", true) }
+    val instaTotal = instaTransfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
+    val cashTotal = cashTransfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
+    val instaPending = instaTransfers.count { it.syncStatus != "SYNCED" }
+    val cashPending = cashTransfers.count { it.syncStatus != "SYNCED" }
+    val instaSynced = instaTransfers.size - instaPending
+    val cashSynced = cashTransfers.size - cashPending
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("إحصائيات التحويلات", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text("الأرقام محسوبة من التحويلات المحفوظة على الهاتف", color = gray, fontSize = 12.sp)
+        Text("كل وسيلة تحويل لها إجماليها وعملياتها بشكل مستقل", color = gray, fontSize = 12.sp)
         Spacer(Modifier.height(17.dp))
-        SummaryCard("إجمالي المبالغ الواردة", money(total), "جنيه مصري", "ج.م", green, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        SummaryCard("إجمالي العمليات", transfers.size.toString(), "عملية", "↔", purple, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        SummaryCard("بانتظار المزامنة", pending.toString(), "عملية", "◷", orange, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        SummaryCard("تمت مزامنتها", synced.toString(), "عملية", "✓", Color(0xFF3D83C8), Modifier.fillMaxWidth())
+        Text("InstaPay", color = purple, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        SummaryCard("إجمالي مبالغ InstaPay", money(instaTotal), instaTransfers.size.toString() + " عملية", "I", purple, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SummaryCard("معلق", instaPending.toString(), "عملية", "◷", orange, Modifier.weight(1f))
+            SummaryCard("تمت مزامنته", instaSynced.toString(), "عملية", "✓", green, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Vodafone Cash", color = Color(0xFFE34C62), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        SummaryCard("إجمالي مبالغ Vodafone Cash", money(cashTotal), cashTransfers.size.toString() + " عملية", "V", Color(0xFFE34C62), Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SummaryCard("معلق", cashPending.toString(), "عملية", "◷", orange, Modifier.weight(1f))
+            SummaryCard("تمت مزامنته", cashSynced.toString(), "عملية", "✓", green, Modifier.weight(1f))
+        }
     }
 }
 

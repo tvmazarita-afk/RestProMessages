@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.restpro.messages.data.local.TransferDatabase
 import com.restpro.messages.data.local.TransferEntity
-import com.restpro.messages.sync.SyncScheduler
+import com.restpro.messages.sync.PairedTransferSyncWorker
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.restpro.messages.ui.MessagesViewModel
 import com.restpro.messages.ui.MessagesUiState
@@ -146,7 +146,7 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
                 Tab.TRANSFERS -> TransfersPage(Modifier.padding(padding), transfers)
                 Tab.STATS -> StatsPage(Modifier.padding(padding), transfers, totalAmount, pending, synced)
                 Tab.SETTINGS -> SettingsPage(Modifier.padding(padding), server, pairingCode, autoSync, smsGranted,
-                    { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it },
+                    { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it; if (it) PairedTransferSyncWorker.ensurePeriodicScheduled(context) else PairedTransferSyncWorker.cancelPeriodic(context) },
                     {
                         val cleanServer = server.trim().trimEnd('/')
                         val cleanCode = pairingCode.trim()
@@ -155,7 +155,7 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
                         } else {
                             prefs.edit().putString("server_url", cleanServer)
                                 .putString("pairing_code", cleanCode).putBoolean("auto_sync", autoSync).apply()
-                            if (autoSync) SyncScheduler.schedule(context) else SyncScheduler.cancel(context)
+                            if (autoSync) PairedTransferSyncWorker.ensurePeriodicScheduled(context) else PairedTransferSyncWorker.cancelPeriodic(context)
                             pairingVm.updateHost(cleanServer)
                             pairingVm.updateCode(cleanCode)
                             pairingVm.initiatePairing()

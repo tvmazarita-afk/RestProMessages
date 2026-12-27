@@ -146,7 +146,7 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
                 Tab.TRANSFERS -> TransfersPage(Modifier.padding(padding), transfers)
                 Tab.STATS -> StatsPage(Modifier.padding(padding), transfers, totalAmount, pending, synced)
                 Tab.SETTINGS -> SettingsPage(Modifier.padding(padding), server, pairingCode, autoSync, smsGranted,
-                    { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it; if (it) PairedTransferSyncWorker.ensurePeriodicScheduled(context) else PairedTransferSyncWorker.cancelPeriodic(context) },
+                    { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it; prefs.edit().putBoolean("auto_sync", it).apply(); if (it) PairedTransferSyncWorker.ensurePeriodicScheduled(context) else PairedTransferSyncWorker.cancelPeriodic(context) },
                     {
                         val cleanServer = server.trim().trimEnd('/')
                         val cleanCode = pairingCode.trim()
@@ -409,7 +409,7 @@ private fun SettingsPage(modifier: Modifier, server: String, code: String, auto:
             }
         }
         Spacer(Modifier.height(15.dp))
-        Button(onClick = save, enabled = server.isNotBlank() && code.length == 8 && !pairingState.busy && pairingState.pairing == null,
+        Button(onClick = save, enabled = server.isNotBlank() && code.length == 8 && !pairingState.busy && pairingState.pairing == null && pairingState.activeSession == null,
             modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(13.dp)) { Text(if (pairingState.busy) "جارٍ تنفيذ الاقتران..." else "بدء الاقتران") }
         if (pairingState.activeSession != null) {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(top = 10.dp)) {

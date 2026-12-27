@@ -62,6 +62,10 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         .takeIf { it.isNotBlank() }?.let { "https://$it" }
 
     fun initiatePairing() {
+        if (_state.value.activeSession != null) {
+            _state.value = _state.value.copy(error = "يوجد طلب اقتران قيد الانتظار بالفعل.")
+            return
+        }
         if (store.loadPairing() != null) { _state.value = _state.value.copy(error = "الهاتف مقترن بالفعل."); return }
         val url = baseUrl()
         if (url == null) { _state.value = _state.value.copy(error = "أدخل IP والمنفذ أو اختر الكمبيوتر المكتشف."); return }

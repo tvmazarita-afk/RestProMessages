@@ -1,37 +1,22 @@
 # RestPro Messages transfer sync contract
 
-This is the Android client's expected desktop API contract. The desktop RestPro application must implement it before transfer synchronization can complete.
+Android sends incoming transfers only to the RestPro desktop host.
 
-## Incoming transfer endpoint
+## Pairing inputs
+- `server_url`: RestPro computer address and port, for example `https://192.168.1.10:8765`.
+- `pairing_code`: the 8-digit code displayed by RestPro Desktop.
+- Android sends the code in the `X-RestPro-Pairing-Code` request header. Desktop must validate it against the active, unexpired pairing session before accepting a transfer. Never treat the presence of an 8-digit value as proof of pairing.
 
-- Method: `POST`
-- Path: `/api/messages/transfers`
-- Transport: HTTPS on the restaurant LAN or approved hosted endpoint.
-- Content type: `application/json; charset=utf-8`
+## Transfer endpoint
+`POST /api/messages/transfers`
 
-Example payload:
+The endpoint must:
+1. Validate the pairing code and reject expired or invalid codes (401/403).
+2. Validate provider (`VODAFONE_CASH` or `INSTAPAY`) and transfer fields.
+3. Accept incoming transactions only.
+4. Persist durably and enforce idempotency on `provider + transactionId`.
+5. Return 2xx only after persistence succeeds or a duplicate is confirmed stored.
 
-```json
-{
-  "provider": "VODAFONE_CASH",
-  "amount": "700",
-  "currency": "EGP",
-  "senderPhone": "01000000000",
-  "senderName": "Sender Name",
-  "walletNumber": "01000000001",
-  "balance": "1435.23",
-  "transactionDate": "26-12-2024",
-  "transactionTime": "00:42",
-  "transactionId": "027194489939",
-  "rawMessage": "original received message",
-  "receivedAt": 1735173720000
-}
-```
+Payload: `provider`, `amount`, `currency`, `senderPhone`, `senderName`, `walletNumber`, `balance`, `transactionDate`, `transactionTime`, `transactionId`, `rawMessage`, `receivedAt`.
 
-The desktop must treat `transactionId` as an idempotency key and return a 2xx response only after the transfer has been durably stored or confirmed as an already-stored duplicate. Non-2xx responses cause Android WorkManager to retry. Android keeps the local row pending until it receives a 2xx response.
-
-## Current boundary
-
-The Android project now contains the client worker and queue. This repository does not contain the RestPro desktop server implementation, so this endpoint is a contract to implement on the desktop side; a configured URL alone does not mean the integration is live.
-
-Order totals/status counts also require a separate authenticated desktop API and are intentionally shown as unavailable in the app until real data can be read. Do not replace these values with estimates or demo numbers.
+Android marks a record synced only after 2xx. Network failures and non-2xx responses remain pending and are retried. The Desktop pairing service and transfer endpoint must be implemented before end-to-end sync is operational.

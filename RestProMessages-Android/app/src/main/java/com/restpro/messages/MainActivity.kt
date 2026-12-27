@@ -221,11 +221,50 @@ private fun HomePage(modifier: Modifier, transfers: List<TransferEntity>, total:
 }
 
 @Composable
+private fun BrandMark(provider: String, size: androidx.compose.ui.unit.Dp = 38.dp) {
+    val insta = provider.equals("INSTAPAY", true) || provider.equals("InstaPay", true)
+    val accent = if (insta) Color(0xFF3155A6) else Color(0xFFE60000)
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(if (insta) 11.dp else size / 2))
+            .background(if (insta) Color(0xFFEAF0FF) else Color(0xFFFFEEEE)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (insta) {
+            Text("in", color = Color(0xFF3155A6), fontWeight = FontWeight.Black,
+                fontSize = (size.value * .43f).sp, letterSpacing = (-1).sp)
+        } else {
+            // Vodafone's red roundel with a white speech-mark inspired brand initial.
+            Text("v", color = Color.White, fontWeight = FontWeight.Black,
+                fontSize = (size.value * .62f).sp,
+                modifier = Modifier.clip(CircleShape).background(accent).padding(horizontal = 7.dp, vertical = 1.dp))
+        }
+    }
+}
+
+@Composable
+private fun BrandTitle(provider: String, subtitle: String? = null) {
+    val insta = provider.equals("INSTAPAY", true) || provider.equals("InstaPay", true)
+    val accent = if (insta) Color(0xFF3155A6) else Color(0xFFE60000)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BrandMark(if (insta) "INSTAPAY" else "VODAFONE_CASH", 34.dp)
+        Spacer(Modifier.width(9.dp))
+        Column {
+            Text(if (insta) "InstaPay" else "Vodafone Cash", color = accent,
+                fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            if (subtitle != null) Text(subtitle, color = gray, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
 private fun SummaryCard(title: String, value: String, note: String, symbol: String, accent: Color, modifier: Modifier) {
+    val insta = title.contains("InstaPay", true)
+    val cash = title.contains("Vodafone", true) || title.contains("الكاش")
     Card(modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp), elevation = CardDefaults.cardElevation(1.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(31.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(.12f)), contentAlignment = Alignment.Center) {
+                if (insta || cash) BrandMark(if (insta) "INSTAPAY" else "VODAFONE_CASH", 34.dp)
+                else Box(Modifier.size(31.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(.12f)), contentAlignment = Alignment.Center) {
                     Text(symbol, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(7.dp))
@@ -256,9 +295,7 @@ private fun TransferRow(item: TransferEntity) {
     val accent = if (insta) purple else Color(0xFFE34C62)
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(.10f)), contentAlignment = Alignment.Center) {
-                Text(if (insta) "I" else "V", color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            }
+            BrandMark(if (insta) "INSTAPAY" else "VODAFONE_CASH", 42.dp)
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.senderName.ifBlank { item.senderPhone.ifBlank { "اسم المرسل غير متاح" } }, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -289,7 +326,7 @@ private fun StatsPage(modifier: Modifier, transfers: List<TransferEntity>, total
         Text("إحصائيات التحويلات", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("كل وسيلة تحويل لها إجماليها وعملياتها بشكل مستقل", color = gray, fontSize = 12.sp)
         Spacer(Modifier.height(17.dp))
-        Text("InstaPay", color = purple, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        BrandTitle("INSTAPAY", "إحصائيات التحويلات الواردة")
         Spacer(Modifier.height(8.dp))
         SummaryCard("إجمالي مبالغ InstaPay", money(instaTotal), instaTransfers.size.toString() + " عملية", "I", purple, Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
@@ -298,7 +335,7 @@ private fun StatsPage(modifier: Modifier, transfers: List<TransferEntity>, total
             SummaryCard("تمت مزامنته", instaSynced.toString(), "عملية", "✓", green, Modifier.weight(1f))
         }
         Spacer(Modifier.height(18.dp))
-        Text("Vodafone Cash", color = Color(0xFFE34C62), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        BrandTitle("VODAFONE_CASH", "إحصائيات التحويلات الواردة")
         Spacer(Modifier.height(8.dp))
         SummaryCard("إجمالي مبالغ Vodafone Cash", money(cashTotal), cashTransfers.size.toString() + " عملية", "V", Color(0xFFE34C62), Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))

@@ -61,7 +61,7 @@ interface TransferDao {
     @Query("SELECT COUNT(*) FROM transfers")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT * FROM transfers WHERE syncStatus = 'PENDING' ORDER BY receivedAt ASC")
+    @Query("SELECT * FROM transfers WHERE syncStatus IN ('PENDING', 'SENDING') ORDER BY receivedAt ASC")
     suspend fun getPendingTransfers(): List<TransferEntity>
 
     @Query("UPDATE transfers SET syncStatus = :status WHERE transactionId = :transactionId")

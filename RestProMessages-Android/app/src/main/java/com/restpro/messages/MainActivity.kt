@@ -242,7 +242,7 @@ private fun SettingsScreen(modifier: Modifier, url: String, auto: Boolean, sms: 
         Card(colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(17.dp)) {
             Column(Modifier.padding(15.dp)) {
                 Text("الاتصال بنظام RestPro", color=ink, fontWeight=FontWeight.Bold)
-                OutlinedTextField(value=url, onValueChange=onUrl, modifier=Modifier.fillMaxWidth(), singleLine=true, label={Text("عنوان خادم الكمبيوتر")}, placeholder={Text("http://192.168.1.10:8765")})
+                OutlinedTextField(value=url, onValueChange=onUrl, modifier=Modifier.fillMaxWidth(), singleLine=true, label={Text("عنوان خادم الكمبيوتر")}, placeholder={Text("https://192.168.1.10:8765")})
                 Text("يلزم دعم الكمبيوتر لواجهة استقبال التحويلات قبل بدء الإرسال الفعلي.", color=muted, fontSize=10.sp)
             }
         }

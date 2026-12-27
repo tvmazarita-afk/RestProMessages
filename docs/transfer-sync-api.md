@@ -20,3 +20,6 @@ The endpoint must:
 Payload: `provider`, `amount`, `currency`, `senderPhone`, `senderName`, `walletNumber`, `balance`, `transactionDate`, `transactionTime`, `transactionId`, `rawMessage`, `receivedAt`.
 
 Android marks a record synced only after 2xx. Network failures and non-2xx responses remain pending and are retried. The Desktop pairing service and transfer endpoint must be implemented before end-to-end sync is operational.
+
+## Android UI behavior
+The dashboard is dedicated to transfer monitoring only. InstaPay and Vodafone Cash are shown as the provider label on each individual transfer; totals and the main transfer ledger remain unified. No order statistics are shown in the Messages app.

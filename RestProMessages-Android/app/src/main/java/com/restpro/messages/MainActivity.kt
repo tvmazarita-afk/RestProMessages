@@ -40,6 +40,12 @@ import com.restpro.messages.sync.PairedTransferSyncWorker
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.restpro.messages.ui.MessagesViewModel
 import com.restpro.messages.ui.MessagesUiState
+import com.restpro.messages.network.AppReleaseInfo
+import com.restpro.messages.network.AppUpdateRepository
+import com.restpro.messages.BuildConfig
+import android.content.Intent
+import android.net.Uri
+import kotlinx.coroutines.launch
 
 private val ink = Color(0xFF20243A)
 private val navy = Color(0xFF25264B)
@@ -48,7 +54,7 @@ private val green = Color(0xFF159B78)
 private val orange = Color(0xFFE39A32)
 private val page = Color(0xFFF7F7FA)
 private val gray = Color(0xFF85899A)
-private enum class Tab(val title: String) { HOME("الرئيسية"), TRANSFERS("التحويلات"), STATS("الإحصائيات"), SETTINGS("الإعدادات") }
+private enum class Tab(val title: String) { HOME("الرئيسية"), TRANSFERS("التحويلات"), STATS("الإحصائيات"), UPDATES("التحديثات"), SETTINGS("الإعدادات") }
 
 class MainActivity : ComponentActivity() {
     private var smsPermissionGranted by mutableStateOf(false)
@@ -125,6 +131,11 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
     var server by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
     var pairingCode by remember { mutableStateOf(prefs.getString("pairing_code", "") ?: "") }
     var autoSync by remember { mutableStateOf(prefs.getBoolean("auto_sync", true)) }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateMessage by remember { mutableStateOf("لم يتم فحص التحديثات بعد.") }
+    var latestRelease by remember { mutableStateOf<AppReleaseInfo?>(null) }
+    val updateRepository = remember { AppUpdateRepository() }
+    val updateScope = rememberCoroutineScope()
     LaunchedEffect(server, pairingCode) { pairingVm.updateHost(server); pairingVm.updateCode(pairingCode) }
     LaunchedEffect(pairingState.pairing) {
         if (pairingState.pairing != null) {
@@ -141,7 +152,7 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
             NavigationBar(containerColor = Color.White, tonalElevation = 5.dp) {
                 Tab.values().forEach { item ->
                     NavigationBarItem(selected = tab == item, onClick = { tab = item },
-                        icon = { Text(when (item) { Tab.HOME -> "⌂"; Tab.TRANSFERS -> "↔"; Tab.STATS -> "▥"; Tab.SETTINGS -> "⚙" }, fontSize = 21.sp) },
+                        icon = { Text(when (item) { Tab.HOME -> "⌂"; Tab.TRANSFERS -> "↔"; Tab.STATS -> "▥"; Tab.UPDATES -> "↻"; Tab.SETTINGS -> "⚙" }, fontSize = 21.sp) },
                         label = { Text(item.title, fontSize = 10.sp) })
                 }
             }
@@ -151,6 +162,23 @@ private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
                     pairingState.pairing != null, { tab = Tab.TRANSFERS }, requestSms)
                 Tab.TRANSFERS -> TransfersPage(Modifier.padding(padding), transfers)
                 Tab.STATS -> StatsPage(Modifier.padding(padding), transfers, totalAmount, pending, synced)
+                Tab.UPDATES -> UpdatesPage(Modifier.padding(padding), BuildConfig.VERSION_NAME, updateChecking, updateMessage, latestRelease,
+                    { if (!updateChecking) updateScope.launch {
+                        updateChecking = true
+                        updateMessage = "جاري فحص آخر إصدار..."
+                        try {
+                            latestRelease = updateRepository.checkLatest()
+                            val latest = latestRelease
+                            updateMessage = when {
+                                latest == null -> "لا يوجد إصدار منشور حتى الآن."
+                                AppUpdateRepository.isNewer(latest.tagName, BuildConfig.VERSION_NAME) -> "يتوفر تحديث جديد."
+                                else -> "أنت تستخدم أحدث إصدار منشور."
+                            }
+                        } catch (error: Exception) {
+                            updateMessage = error.message ?: "تعذر فحص التحديثات. حاول مرة أخرى."
+                        } finally { updateChecking = false }
+                    } },
+                    { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
                 Tab.SETTINGS -> SettingsPage(Modifier.padding(padding), server, pairingCode, autoSync, smsGranted,
                     { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it; prefs.edit().putBoolean("auto_sync", it).apply(); if (it) PairedTransferSyncWorker.ensurePeriodicScheduled(context) else PairedTransferSyncWorker.cancelPeriodic(context) },
                     {
@@ -442,6 +470,56 @@ private fun SettingsPage(modifier: Modifier, server: String, code: String, auto:
         Spacer(Modifier.height(14.dp))
         Text("إتمام الاقتران والتحقق من الكود يتطلب تفعيل خدمة الاقتران المقابلة داخل RestPro Desktop.", color = gray, fontSize = 10.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+ 
+@Composable
+private fun UpdatesPage(
+    modifier: Modifier,
+    currentVersion: String,
+    checking: Boolean,
+    message: String,
+    release: AppReleaseInfo?,
+    checkUpdates: () -> Unit,
+    openRelease: (String) -> Unit
+) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("تحديثات التطبيق", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("التحديث اختياري، ولن يتم تثبيته دون اختيارك.", color = gray, fontSize = 12.sp)
+        Spacer(Modifier.height(16.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("الإصدار الحالي", color = gray, fontSize = 11.sp)
+                Text(currentVersion, color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Text(message, color = purple, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = checkUpdates, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (checking) "جاري الفحص..." else "فحص وجود تحديث")
+                }
+            }
+        }
+        if (release != null) {
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("آخر إصدار: " + release.releaseName, color = ink, fontWeight = FontWeight.Bold)
+                    Text(release.tagName, color = gray, fontSize = 11.sp)
+                    if (release.notes.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("تفاصيل التحديث", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(release.notes.take(2500), color = gray, fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(onClick = { openRelease(release.apkUrl ?: release.releaseUrl) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (release.apkUrl != null) "فتح تنزيل التحديث" else "فتح صفحة الإصدار")
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("بعد تنزيل ملف APK، سيطلب Android موافقتك على التثبيت. لا تحذف التطبيق الحالي؛ التحديث المتوافق يحافظ على بياناتك واقترانك.", color = gray, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 

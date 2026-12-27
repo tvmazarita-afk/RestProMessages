@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,61 +33,69 @@ import com.restpro.messages.data.local.TransferDatabase
 import com.restpro.messages.data.local.TransferEntity
 import com.restpro.messages.sync.SyncScheduler
 
-private val ink = Color(0xFF19213A)
-private val navy = Color(0xFF202B55)
-private val purple = Color(0xFF6657D9)
-private val mint = Color(0xFF16A783)
-private val amber = Color(0xFFE5A23B)
-private val bg = Color(0xFFF4F5FB)
-private val muted = Color(0xFF78819A)
-private enum class Tab(val label: String) { HOME("الرئيسية"), LOG("التحويلات"), STATS("الإحصائيات"), SETTINGS("الإعدادات") }
+private val ink = Color(0xFF20243A)
+private val navy = Color(0xFF25264B)
+private val purple = Color(0xFF6B5CE7)
+private val green = Color(0xFF159B78)
+private val orange = Color(0xFFE39A32)
+private val page = Color(0xFFF7F7FA)
+private val gray = Color(0xFF85899A)
+private enum class Tab(val title: String) { HOME("الرئيسية"), TRANSFERS("التحويلات"), STATS("الإحصائيات"), SETTINGS("الإعدادات") }
 
 class MainActivity : ComponentActivity() {
     private val askSms = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(32, 43, 85)
-        window.navigationBarColor = android.graphics.Color.rgb(244, 245, 251)
+        window.statusBarColor = android.graphics.Color.rgb(37, 38, 75)
+        window.navigationBarColor = android.graphics.Color.rgb(247, 247, 250)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = purple, secondary = mint, background = bg)) {
+            MaterialTheme(colorScheme = lightColorScheme(primary = purple, secondary = green, background = page)) {
                 val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-                AppShell(granted) { askSms.launch(Manifest.permission.RECEIVE_SMS) }
+                MessagesApp(granted) { askSms.launch(Manifest.permission.RECEIVE_SMS) }
             }
         }
     }
 }
 
 @Composable
-private fun AppShell(sms: Boolean, requestSms: () -> Unit) {
+private fun MessagesApp(smsGranted: Boolean, requestSms: () -> Unit) {
     val context = LocalContext.current
     val dao = remember { TransferDatabase.getInstance(context).transferDao() }
     val transfers by dao.observeAll().collectAsState(initial = emptyList())
     val prefs = remember { context.getSharedPreferences("restpro_messages", 0) }
     var tab by remember { mutableStateOf(Tab.HOME) }
-    var url by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
-    var auto by remember { mutableStateOf(prefs.getBoolean("auto_sync", true)) }
+    var server by remember { mutableStateOf(prefs.getString("server_url", "") ?: "") }
+    var pairingCode by remember { mutableStateOf(prefs.getString("pairing_code", "") ?: "") }
+    var autoSync by remember { mutableStateOf(prefs.getBoolean("auto_sync", true)) }
+    val totalAmount = transfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
     val pending = transfers.count { it.syncStatus != "SYNCED" }
-    val total = transfers.sumOf { it.amount.replace(",", "").toDoubleOrNull() ?: 0.0 }
+    val synced = transfers.size - pending
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Scaffold(containerColor = bg, bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                Tab.values().forEach { t ->
-                    NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                        icon = { Text(when(t) { Tab.HOME -> "⌂"; Tab.LOG -> "↔"; Tab.STATS -> "▥"; Tab.SETTINGS -> "⚙" }, fontSize = 21.sp) },
-                        label = { Text(t.label, fontSize = 10.sp) })
+        Scaffold(containerColor = page, bottomBar = {
+            NavigationBar(containerColor = Color.White, tonalElevation = 5.dp) {
+                Tab.values().forEach { item ->
+                    NavigationBarItem(selected = tab == item, onClick = { tab = item },
+                        icon = { Text(when (item) { Tab.HOME -> "⌂"; Tab.TRANSFERS -> "↔"; Tab.STATS -> "▥"; Tab.SETTINGS -> "⚙" }, fontSize = 21.sp) },
+                        label = { Text(item.title, fontSize = 10.sp) })
                 }
             }
         }) { padding ->
-            when(tab) {
-                Tab.HOME -> HomeScreen(Modifier.padding(padding), transfers, total, pending, sms, url.isNotBlank(), { tab = Tab.LOG }, requestSms)
-                Tab.LOG -> LogScreen(Modifier.padding(padding), transfers)
-                Tab.STATS -> StatsScreen(Modifier.padding(padding), transfers, total, pending)
-                Tab.SETTINGS -> SettingsScreen(Modifier.padding(padding), url, auto, sms, { url = it }, { auto = it },
+            when (tab) {
+                Tab.HOME -> HomePage(Modifier.padding(padding), transfers, totalAmount, pending, synced, smsGranted,
+                    server.isNotBlank() && pairingCode.length == 8, { tab = Tab.TRANSFERS }, requestSms)
+                Tab.TRANSFERS -> TransfersPage(Modifier.padding(padding), transfers)
+                Tab.STATS -> StatsPage(Modifier.padding(padding), transfers, totalAmount, pending, synced)
+                Tab.SETTINGS -> SettingsPage(Modifier.padding(padding), server, pairingCode, autoSync, smsGranted,
+                    { server = it }, { pairingCode = it.filter(Char::isDigit).take(8) }, { autoSync = it },
                     {
-                        prefs.edit().putString("server_url", url.trim().trimEnd('/')).putBoolean("auto_sync", auto).apply()
-                        if (auto && url.isNotBlank()) SyncScheduler.schedule(context) else SyncScheduler.cancel(context)
+                        prefs.edit().putString("server_url", server.trim().trimEnd('/'))
+                            .putString("pairing_code", pairingCode).putBoolean("auto_sync", autoSync).apply()
+                        if (autoSync && server.isNotBlank() && pairingCode.length == 8) SyncScheduler.schedule(context)
+                        else SyncScheduler.cancel(context)
                     }, requestSms, {
-                        prefs.edit().putString("server_url", url.trim().trimEnd('/')).putBoolean("auto_sync", auto).apply()
+                        prefs.edit().putString("server_url", server.trim().trimEnd('/'))
+                            .putString("pairing_code", pairingCode).putBoolean("auto_sync", autoSync).apply()
                         SyncScheduler.runNow(context)
                     })
             }
@@ -94,203 +104,228 @@ private fun AppShell(sms: Boolean, requestSms: () -> Unit) {
 }
 
 @Composable
-private fun BrandHeader() {
-    Column(Modifier.fillMaxWidth().background(navy, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).padding(22.dp)) {
+private fun Header() {
+    Column(Modifier.fillMaxWidth().background(navy, RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
+        .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 54.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.14f)), contentAlignment = Alignment.Center) {
-                Text("R", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(.13f)), contentAlignment = Alignment.Center) {
+                Text("R", color = Color.White, fontWeight = FontWeight.Black, fontSize = 27.sp)
             }
-            Spacer(Modifier.width(11.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("RestPro", color = Color.White.copy(alpha=.7f), fontSize = 11.sp)
-                Text("Messages", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("RestPro", color = Color.White.copy(.68f), fontSize = 11.sp)
+                Text("Messages", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
             }
-            Text("● نشط", color = Color(0xFF80E5C6), fontSize = 11.sp)
+            Text("التحويلات الواردة", color = Color(0xFFBDB8FF), fontSize = 11.sp)
         }
-        Spacer(Modifier.height(22.dp))
-        Text("كل تحويل في مكانه", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Text("متابعة التحويلات والأداء لحظة بلحظة", color = Color.White.copy(alpha=.72f), fontSize = 12.sp)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(23.dp))
+        Text("متابعة تحويلاتك بسهولة", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text("كل الرسائل المستلمة محفوظة في سجل واحد", color = Color.White.copy(.72f), fontSize = 12.sp)
     }
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier, data: List<TransferEntity>, total: Double, pending: Int, sms: Boolean, connected: Boolean, openLog: () -> Unit, requestSms: () -> Unit) {
+private fun HomePage(modifier: Modifier, transfers: List<TransferEntity>, total: Double, pending: Int, synced: Int,
+    smsGranted: Boolean, paired: Boolean, openTransfers: () -> Unit, requestSms: () -> Unit) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        BrandHeader()
-        Column(Modifier.offset(y=(-38).dp).padding(horizontal=15.dp)) {
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                MetricCard("إجمالي الوارد", fmt(total), "جنيه", "⇣", mint, Modifier.weight(1f))
-                MetricCard("التحويلات الواردة", data.size.toString(), "عملية", "↔", purple, Modifier.weight(1f))
+        Header()
+        Column(Modifier.offset(y = (-34).dp).padding(horizontal = 16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SummaryCard("إجمالي المبالغ الواردة", money(total), "جنيه مصري", "ج.م", green, Modifier.weight(1f))
+                SummaryCard("عدد التحويلات", transfers.size.toString(), "عملية مستلمة", "↔", purple, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                MetricCard("تحويلات معلقة", pending.toString(), "بانتظار المزامنة", "◷", amber, Modifier.weight(1f))
-                MetricCard("عمليات حديثة", data.take(5).size.toString(), "آخر العمليات", "▤", Color(0xFF3987D8), Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SummaryCard("بانتظار الإرسال", pending.toString(), "عملية معلقة", "◷", orange, Modifier.weight(1f))
+                SummaryCard("تم إرسالها", synced.toString(), "عملية متزامنة", "✓", Color(0xFF3D83C8), Modifier.weight(1f))
             }
-            Spacer(Modifier.height(17.dp))
-            Text("ملخص الطلبات", color=ink, fontSize=16.sp, fontWeight=FontWeight.Bold)
-            Card(Modifier.padding(top=9.dp), colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(17.dp)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("إحصائيات الطلبات من RestPro", color=ink, fontWeight=FontWeight.Bold)
-                    Text("تظهر الأرقام بعد ربط بيانات الطلبات من برنامج الكمبيوتر.", color=muted, fontSize=11.sp)
-                    Row(Modifier.padding(top=12.dp), horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                        OrderTile("إجمالي الأوردرات", Modifier.weight(1f))
-                        OrderTile("المكتملة", Modifier.weight(1f))
-                        OrderTile("المعلقة", Modifier.weight(1f))
+            Row(Modifier.padding(top = 21.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("أحدث التحويلات", fontSize = 17.sp, color = ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = openTransfers) { Text("عرض السجل") }
+            }
+            if (transfers.isEmpty()) EmptyState("لا توجد تحويلات حتى الآن", "عند استلام تحويل وارد، ستظهر تفاصيله هنا.")
+            else transfers.take(4).forEach { TransferRow(it) }
+            Spacer(Modifier.height(12.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(15.dp)) {
+                    Text("حالة التطبيق", color = ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    StatusRow("استقبال الرسائل", if (smsGranted) "مفعّل" else "يحتاج إذن", smsGranted)
+                    StatusRow("بيانات الاقتران", if (paired) "تم إدخالها" else "لم يكتمل الإعداد", paired)
+                    StatusRow("التحويلات المعلقة", pending.toString(), pending == 0)
+                    if (!smsGranted) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = requestSms, modifier = Modifier.fillMaxWidth()) { Text("تفعيل استقبال الرسائل") }
                     }
                 }
             }
-            Row(Modifier.padding(top=17.dp), verticalAlignment=Alignment.CenterVertically) {
-                Text("آخر التحويلات", color=ink, fontSize=16.sp, fontWeight=FontWeight.Bold, modifier=Modifier.weight(1f))
-                TextButton(onClick=openLog) { Text("عرض الكل") }
-            }
-            if (data.isEmpty()) EmptyCard("لا توجد تحويلات بعد", "ستظهر هنا الرسائل الواردة التي يتعرف عليها التطبيق")
-            else data.take(4).forEach { TransferItem(it) }
-            Card(Modifier.padding(top=10.dp), colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(17.dp)) {
-                Column(Modifier.padding(15.dp)) {
-                    Text("حالة النظام", color=ink, fontWeight=FontWeight.Bold)
-                    StateLine("استقبال الرسائل", if(sms) "مفعّل" else "يحتاج صلاحية", sms)
-                    StateLine("الربط مع RestPro", if(connected) "العنوان محفوظ" else "لم يتم إعداد الخادم", connected)
-                    StateLine("المزامنة", if(pending==0) "لا توجد عناصر معلقة" else "$pending عناصر معلقة", pending==0)
-                    if (!sms) Button(onClick=requestSms, modifier=Modifier.fillMaxWidth()) { Text("تفعيل استقبال الرسائل") }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(22.dp))
         }
     }
 }
 
 @Composable
-private fun MetricCard(title: String, value: String, hint: String, glyph: String, accent: Color, modifier: Modifier) {
-    Card(modifier, colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(18.dp), elevation=CardDefaults.cardElevation(2.dp)) {
-        Column(Modifier.fillMaxWidth().padding(13.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha=.12f)), contentAlignment=Alignment.Center) { Text(glyph, color=accent, fontSize=18.sp) }
-                Spacer(Modifier.weight(1f))
-                Text(title, color=muted, fontSize=10.sp)
+private fun SummaryCard(title: String, value: String, note: String, symbol: String, accent: Color, modifier: Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp), elevation = CardDefaults.cardElevation(1.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(31.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(.12f)), contentAlignment = Alignment.Center) {
+                    Text(symbol, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(7.dp))
+                Text(title, color = gray, fontSize = 10.sp, lineHeight = 14.sp)
             }
             Spacer(Modifier.height(12.dp))
-            Text(value, color=ink, fontSize=23.sp, fontWeight=FontWeight.ExtraBold)
-            Text(hint, color=muted, fontSize=10.sp)
+            Text(value, color = ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(note, color = gray, fontSize = 10.sp)
         }
     }
 }
 
 @Composable
-private fun OrderTile(label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(11.dp)).background(bg).padding(8.dp)) {
-        Text("—", color=purple, fontSize=21.sp, fontWeight=FontWeight.Bold)
-        Text(label, color=muted, fontSize=9.sp)
-    }
-}
-
-@Composable
-private fun TransferItem(t: TransferEntity) {
-    Card(Modifier.fillMaxWidth().padding(bottom=8.dp), colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(15.dp)) {
-        Row(Modifier.padding(12.dp), verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(purple.copy(alpha=.1f)), contentAlignment=Alignment.Center) {
-                Text(if(t.provider=="INSTAPAY") "I" else "V", color=purple, fontWeight=FontWeight.Bold, fontSize=17.sp)
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t.senderName.ifBlank { t.senderPhone.ifBlank { "مرسل غير معروف" } }, color=ink, fontSize=12.sp, fontWeight=FontWeight.Bold)
-                Text(if(t.provider=="INSTAPAY") "InstaPay" else "Vodafone Cash", color=muted, fontSize=10.sp)
-                Text("رقم العملية: " + t.transactionId, color=muted, fontSize=9.sp)
-            }
-            Column(horizontalAlignment=Alignment.End) {
-                Text(t.amount + " ج.م", color=mint, fontWeight=FontWeight.Bold, fontSize=13.sp)
-                Text(if(t.syncStatus=="SYNCED") "تمت المزامنة" else "معلقة", color=if(t.syncStatus=="SYNCED") mint else amber, fontSize=10.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LogScreen(modifier: Modifier, data: List<TransferEntity>) {
-    Column(modifier.fillMaxSize().padding(15.dp)) {
-        Text("سجل التحويلات", color=ink, fontSize=23.sp, fontWeight=FontWeight.Bold)
-        Text("كل العمليات الواردة المحفوظة على الهاتف", color=muted, fontSize=12.sp)
-        Spacer(Modifier.height(14.dp))
-        if(data.isEmpty()) EmptyCard("السجل فارغ", "ستظهر هنا التحويلات المستلمة")
-        else LazyColumn { items(data, key={it.id}) { TransferItem(it) } }
-    }
-}
-
-@Composable
-private fun StatsScreen(modifier: Modifier, data: List<TransferEntity>, total: Double, pending: Int) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp)) {
-        Text("الإحصائيات", color=ink, fontSize=23.sp, fontWeight=FontWeight.Bold)
-        Text("ملخص أداء التحويلات المسجلة", color=muted, fontSize=12.sp)
+private fun TransfersPage(modifier: Modifier, transfers: List<TransferEntity>) {
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp)) {
+        Text("سجل التحويلات", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("كل التحويلات الواردة في قائمة واحدة", color = gray, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
-        MetricCard("إجمالي المبالغ الواردة", fmt(total), "جنيه مصري", "⇣", mint, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(9.dp))
-        MetricCard("عدد التحويلات", data.size.toString(), "عملية مسجلة", "↔", purple, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(9.dp))
-        MetricCard("بانتظار المزامنة", pending.toString(), "عملية تحتاج إرسالًا", "◷", amber, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        Text("إحصائيات الطلبات ستظهر بعد ربط بيانات الطلبات من RestPro.", color=muted, fontSize=12.sp)
+        if (transfers.isEmpty()) EmptyState("السجل فارغ", "ستظهر هنا كل عملية واردة يتعرف عليها التطبيق.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) { items(transfers, key = { it.id }) { TransferRow(it) } }
     }
 }
 
 @Composable
-private fun SettingsScreen(modifier: Modifier, url: String, auto: Boolean, sms: Boolean, onUrl:(String)->Unit, onAuto:(Boolean)->Unit, save:()->Unit, requestSms:()->Unit, syncNow:()->Unit) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp)) {
-        Text("الإعدادات", color=ink, fontSize=23.sp, fontWeight=FontWeight.Bold)
-        Text("استقبال الرسائل والاتصال والمزامنة", color=muted, fontSize=12.sp)
-        Spacer(Modifier.height(15.dp))
-        Card(colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(17.dp)) {
-            Column(Modifier.padding(15.dp)) {
-                Text("الاتصال بنظام RestPro", color=ink, fontWeight=FontWeight.Bold)
-                OutlinedTextField(value=url, onValueChange=onUrl, modifier=Modifier.fillMaxWidth(), singleLine=true, label={Text("عنوان خادم الكمبيوتر")}, placeholder={Text("https://192.168.1.10:8765")})
-                Text("يلزم دعم الكمبيوتر لواجهة استقبال التحويلات قبل بدء الإرسال الفعلي.", color=muted, fontSize=10.sp)
+private fun TransferRow(item: TransferEntity) {
+    val insta = item.provider.equals("INSTAPAY", true)
+    val provider = if (insta) "InstaPay" else "Vodafone Cash"
+    val accent = if (insta) purple else Color(0xFFE34C62)
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(.10f)), contentAlignment = Alignment.Center) {
+                Text(if (insta) "I" else "V", color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.senderName.ifBlank { item.senderPhone.ifBlank { "اسم المرسل غير متاح" } }, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(3.dp))
+                Text(provider + "  •  " + item.transactionDate + " " + item.transactionTime, color = gray, fontSize = 9.sp)
+                if (item.transactionId.isNotBlank()) Text("رقم العملية: " + item.transactionId, color = gray, fontSize = 9.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(item.amount + " ج.م", color = green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(if (item.syncStatus == "SYNCED") "تم الإرسال" else "بانتظار الإرسال",
+                    color = if (item.syncStatus == "SYNCED") green else orange, fontSize = 9.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun StatsPage(modifier: Modifier, transfers: List<TransferEntity>, total: Double, pending: Int, synced: Int) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("إحصائيات التحويلات", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("الأرقام محسوبة من التحويلات المحفوظة على الهاتف", color = gray, fontSize = 12.sp)
+        Spacer(Modifier.height(17.dp))
+        SummaryCard("إجمالي المبالغ الواردة", money(total), "جنيه مصري", "ج.م", green, Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
-        Card(colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(17.dp)) {
-            Row(Modifier.padding(15.dp), verticalAlignment=Alignment.CenterVertically) {
+        SummaryCard("إجمالي العمليات", transfers.size.toString(), "عملية", "↔", purple, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        SummaryCard("بانتظار المزامنة", pending.toString(), "عملية", "◷", orange, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        SummaryCard("تمت مزامنتها", synced.toString(), "عملية", "✓", Color(0xFF3D83C8), Modifier.fillMaxWidth())
+        Spacer(Modifier.height(18.dp))
+        Text("تفصيل حسب وسيلة التحويل", color = ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Spacer(Modifier.height(9.dp))
+        ProviderStat("InstaPay", transfers.count { it.provider.equals("INSTAPAY", true) }, purple)
+        ProviderStat("Vodafone Cash", transfers.count { it.provider.equals("VODAFONE_CASH", true) }, Color(0xFFE34C62))
+    }
+}
+
+@Composable
+private fun ProviderStat(name: String, count: Int, color: Color) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(9.dp))
+            Text(name, color = ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(count.toString(), color = ink, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage(modifier: Modifier, server: String, code: String, auto: Boolean, smsGranted: Boolean,
+    onServer: (String) -> Unit, onCode: (String) -> Unit, onAuto: (Boolean) -> Unit,
+    save: () -> Unit, requestSms: () -> Unit, syncNow: () -> Unit) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("الإعدادات", color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("ربط التطبيق ببرنامج RestPro على الكمبيوتر", color = gray, fontSize = 12.sp)
+        Spacer(Modifier.height(17.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("اقتران الكمبيوتر", color = ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("اكتب عنوان الكمبيوتر وكود الاقتران الظاهر داخل RestPro Desktop.", color = gray, fontSize = 11.sp)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(value = server, onValueChange = onServer, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("عنوان الكمبيوتر (IP والمنفذ)") },
+                    placeholder = { Text("https://192.168.1.10:8765") })
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(value = code, onValueChange = onCode, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true, label = { Text("كود الاقتران — 8 أرقام") }, placeholder = { Text("00000000") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    leadingIcon = { Text("⌁", color = purple, fontSize = 20.sp) })
+                Text(code.length.toString() + "/8 أرقام", color = if (code.length == 8) green else gray,
+                    fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+            }
+        }
+        Spacer(Modifier.height(11.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("المزامنة التلقائية", color=ink, fontWeight=FontWeight.Bold)
-                    Text("إعادة المحاولة في الخلفية عند توفر الإنترنت", color=muted, fontSize=10.sp)
+                    Text("المزامنة التلقائية", color = ink, fontWeight = FontWeight.Bold)
+                    Text("إرسال التحويلات الواردة وإعادة المحاولة عند عودة الاتصال", color = gray, fontSize = 10.sp)
                 }
-                Switch(checked=auto, onCheckedChange=onAuto)
+                Switch(checked = auto, onCheckedChange = onAuto)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Card(colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(17.dp)) {
-            Column(Modifier.padding(15.dp)) {
-                Text("صلاحيات الهاتف", color=ink, fontWeight=FontWeight.Bold)
-                StateLine("استقبال الرسائل القصيرة", if(sms) "مفعّل" else "غير مفعّل", sms)
-                if(!sms) OutlinedButton(onClick=requestSms, modifier=Modifier.fillMaxWidth()) { Text("منح صلاحية استقبال الرسائل") }
+        Spacer(Modifier.height(11.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("صلاحيات الهاتف", color = ink, fontWeight = FontWeight.Bold)
+                StatusRow("استقبال الرسائل القصيرة", if (smsGranted) "مفعّل" else "غير مفعّل", smsGranted)
+                if (!smsGranted) OutlinedButton(onClick = requestSms, modifier = Modifier.fillMaxWidth()) { Text("منح صلاحية استقبال الرسائل") }
             }
         }
         Spacer(Modifier.height(15.dp))
-        Button(onClick=save, modifier=Modifier.fillMaxWidth().height(50.dp)) { Text("حفظ الإعدادات") }
+        Button(onClick = save, enabled = server.isNotBlank() && code.length == 8,
+            modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(13.dp)) { Text("حفظ بيانات الاقتران") }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick=syncNow, modifier=Modifier.fillMaxWidth().height(48.dp)) { Text("محاولة المزامنة الآن") }
-        Spacer(Modifier.height(15.dp))
-        Text("RestPro Messages • إصدار التطوير", color=muted, fontSize=10.sp)
+        OutlinedButton(onClick = syncNow, enabled = server.isNotBlank() && code.length == 8,
+            modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp)) { Text("مزامنة التحويلات الآن") }
+        Spacer(Modifier.height(14.dp))
+        Text("إتمام الاقتران والتحقق من الكود يتطلب تفعيل خدمة الاقتران المقابلة داخل RestPro Desktop.", color = gray, fontSize = 10.sp, lineHeight = 15.sp)
+        Spacer(Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun StateLine(label:String, value:String, good:Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical=6.dp), verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if(good) mint else amber))
+private fun StatusRow(label: String, value: String, good: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(if (good) green else orange))
         Spacer(Modifier.width(8.dp))
-        Text(label, color=muted, fontSize=11.sp, modifier=Modifier.weight(1f))
-        Text(value, color=if(good) mint else amber, fontSize=11.sp, fontWeight=FontWeight.SemiBold)
+        Text(label, color = gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
+        Text(value, color = if (good) green else orange, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun EmptyCard(title:String, description:String) {
-    Card(Modifier.fillMaxWidth(), colors=CardDefaults.cardColors(containerColor=Color.White), shape=RoundedCornerShape(17.dp)) {
-        Column(Modifier.fillMaxWidth().padding(23.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-            Text("▤", color=purple, fontSize=32.sp)
-            Text(title, color=ink, fontWeight=FontWeight.Bold)
-            Text(description, color=muted, fontSize=11.sp)
+private fun EmptyState(title: String, description: String) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.fillMaxWidth().padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("↔", color = purple, fontSize = 30.sp)
+            Spacer(Modifier.height(7.dp))
+            Text(title, color = ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(description, color = gray, fontSize = 11.sp)
         }
     }
 }
-private fun fmt(n:Double)=String.format(java.util.Locale.US,"%,.2f",n)
+
+private fun money(value: Double): String = String.format(java.util.Locale.US, "%,.2f", value)

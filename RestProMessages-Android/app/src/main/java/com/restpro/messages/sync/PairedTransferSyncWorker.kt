@@ -40,6 +40,10 @@ class PairedTransferSyncWorker(context: Context, params: WorkerParameters) : Cor
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
+        fun cancelPeriodic(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
+        }
+
         private fun applyConfig(app: RestProMessagesApp, dto: RemoteDeviceConfigDto) {
             val current = app.pairingStore.loadConfig()
             if (dto.configVersion >= current.configVersion) {
@@ -132,7 +136,7 @@ class PairedTransferSyncWorker(context: Context, params: WorkerParameters) : Cor
                         val ack = response.data
                         if (ack.transferId == item.transactionId &&
                             (ack.status.equals("ACCEPTED", true) || ack.status.equals("DUPLICATE", true))) {
-                            dao.markDelivered(item.transactionId)
+                            dao.updateSyncStatus(item.transactionId, "SYNCED")
                         } else {
                             dao.markPending(item.transactionId)
                             retry = true

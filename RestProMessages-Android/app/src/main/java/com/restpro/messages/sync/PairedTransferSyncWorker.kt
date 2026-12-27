@@ -138,7 +138,7 @@ class PairedTransferSyncWorker(context: Context, params: WorkerParameters) : Cor
                             (ack.status.equals("ACCEPTED", true) || ack.status.equals("DUPLICATE", true))) {
                             dao.updateSyncStatus(item.transactionId, "SYNCED")
                         } else {
-                            dao.markPending(item.transactionId)
+                            dao.updateSyncStatus(item.transactionId, "PENDING")
                             retry = true
                             lastError = "رد تأكيد تحويل غير مطابق: ${ack.transferId} / ${ack.status}"
                         }
@@ -148,12 +148,12 @@ class PairedTransferSyncWorker(context: Context, params: WorkerParameters) : Cor
                             store.clearPairingFromAuthorizedServerRevocation()
                             return true to false
                         }
-                        dao.markPending(item.transactionId)
+                        dao.updateSyncStatus(item.transactionId, "PENDING")
                         retry = true
                         lastError = "رفض إرسال التحويل (${response.code}): ${response.message}"
                     }
                     is ApiResult.NetworkError -> {
-                        dao.markPending(item.transactionId)
+                        dao.updateSyncStatus(item.transactionId, "PENDING")
                         retry = true
                         lastError = "خطأ شبكة أثناء إرسال التحويل: ${response.message}"
                     }

@@ -30,9 +30,9 @@ import androidx.compose.runtime.collectAsState
 import com.restpro.messages.data.local.TransferDatabase
 import com.restpro.messages.data.local.TransferEntity
 
-private val RestProNavy = Color(0xFF14243A)
-private val RestProBlue = Color(0xFF4779ED)
-private val RestProGreen = Color(0xFF21B88A)
+private val SafeGuardNavy = Color(0xFF14243A)
+private val SafeGuardBlue = Color(0xFF4779ED)
+private val SafeGuardGreen = Color(0xFF21B88A)
 private val PageBackground = Color(0xFFF3F6FB)
 private val CardBackground = Color(0xFFFFFFFF)
 private val TextDark = Color(0xFF182235)
@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                RestProMessagesScreen(
+                SafeGuardMessagesScreen(
                     hasSmsPermission = {
                         ContextCompat.checkSelfPermission(
                             this,
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RestProMessagesScreen(
+private fun SafeGuardMessagesScreen(
     hasSmsPermission: () -> Boolean,
     requestSmsPermission: () -> Unit
 ) {
@@ -105,12 +105,12 @@ private fun RestProMessagesScreen(
                 .verticalScroll(rememberScrollState())
         ) {
 
-            // RestPro identity header
+            // SafeGuard identity header
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        RestProNavy,
+                        SafeGuardNavy,
                         RoundedCornerShape(
                             bottomStart = 26.dp,
                             bottomEnd = 26.dp
@@ -127,7 +127,7 @@ private fun RestProMessagesScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "R",
+                        "S",
                         color = Color.White,
                         fontSize = 38.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -137,7 +137,7 @@ private fun RestProMessagesScreen(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    "RestPro Messages",
+                    "SafeGuard Messages",
                     color = Color.White,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
@@ -175,7 +175,7 @@ private fun RestProMessagesScreen(
                             .size(88.dp)
                             .clip(CircleShape)
                             .background(
-                                RestProGreen.copy(alpha = 0.12f)
+                                SafeGuardGreen.copy(alpha = 0.12f)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -183,7 +183,7 @@ private fun RestProMessagesScreen(
                             modifier = Modifier
                                 .size(65.dp)
                                 .clip(CircleShape)
-                                .background(RestProGreen),
+                                .background(SafeGuardGreen),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -302,7 +302,7 @@ private fun RestProMessagesScreen(
                             .height(52.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = RestProBlue
+                            containerColor = SafeGuardBlue
                         )
                     ) {
                         Text(
@@ -323,7 +323,7 @@ private fun RestProMessagesScreen(
                         else
                             "يجب تفعيل صلاحية استقبال الرسائل",
                         color = if (permissionGranted)
-                            RestProGreen else TextMuted,
+                            SafeGuardGreen else TextMuted,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
                     )
@@ -351,13 +351,13 @@ private fun RestProMessagesScreen(
                         Modifier
                             .size(9.dp)
                             .clip(CircleShape)
-                            .background(RestProBlue)
+                            .background(SafeGuardBlue)
                     )
 
                     Spacer(Modifier.width(8.dp))
 
                     Text(
-                        "في انتظار ربط الكمبيوتر بنظام RestPro",
+                        "في انتظار ربط الكمبيوتر بنظام SafeGuard",
                         color = TextMuted,
                         fontSize = 12.sp
                     )
@@ -366,8 +366,8 @@ private fun RestProMessagesScreen(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    "RestPro Messages",
-                    color = RestProNavy,
+                    "SafeGuard Messages",
+                    color = SafeGuardNavy,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )

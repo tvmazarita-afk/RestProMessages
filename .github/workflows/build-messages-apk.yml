@@ -1,11 +1,11 @@
-
-name: Build RestPro Messages APK
+name: Build SafeGuard Messages APK
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+      - feature/safeguard-messages-branding
     paths:
       - 'RestProMessages-Android/**'
       - '.github/workflows/build-messages-apk.yml'
@@ -37,5 +37,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: RestProMessages-debug-apk
+          name: SafeGuard-Messages-APK
           path: RestProMessages-Android/app/build/outputs/apk/debug/app-debug.apk
